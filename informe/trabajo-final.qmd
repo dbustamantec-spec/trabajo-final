@@ -148,7 +148,8 @@ Para garantizar la consistencia matemática a lo largo del documento, la Tabla 1
 
 Definimos la serie mensual de casos de dengue como una realización finita $\{y_t\}_{t=1}^T$ de un proceso estocástico $\{Y_t, t \in \mathbb{Z}\}$, conceptualizado como una colección infinita de variables aleatorias ordenadas temporalmente en un espacio de probabilidad filtrado $(\Omega, \mathcal{F}, \{\mathcal{F}_t\}, \mathbb{P})$.
 
-> **Definición 3.1 (Estacionariedad Débil o en Sentido Amplio).**\
+> **Definición 3.1 (Estacionariedad Débil o en Sentido Amplio)**
+>
 > Un proceso estocástico $\{Y_t\}$ se define como débilmente estacionario si cumple conjuntamente tres condiciones (Shumway & Stoffer, 2017, Sección 1.3): 1. La esperanza matemática es finita y constante a lo largo del tiempo: $\mathbb{E}[Y_t] = \mu < \infty, \quad \forall t \in \mathbb{Z}$. 2. La varianza es finita y no depende del tiempo: $\operatorname{Var}(Y_t) = \mathbb{E}[(Y_t - \mu)^2] = \sigma^2 < \infty, \quad \forall t \in \mathbb{Z}$. 3. La autocovarianza entre dos momentos del tiempo $t$ y $t+h$ depende exclusivamente del rezago o separación temporal $h$, y no del tiempo absoluto $t$: $$\operatorname{Cov}(Y_t, Y_{t+h}) = \mathbb{E}[(Y_t - \mu)(Y_{t+h} - \mu)] = \gamma(h), \quad \forall t, h \in \mathbb{Z}$$
 
 *Supuestos explícitos:* Se asume que el proceso posee momentos de segundo orden finitos ($\mathbb{E}[Y_t^2] < \infty$). La presencia de tendencias estacionales y epidemiológicas en el dengue invalida la estacionariedad débil directa en niveles, lo que justifica la aplicación de transformaciones funcionales y operadores de diferencia.
@@ -336,11 +337,11 @@ Con $\hat{\lambda}=0.1$ y un intervalo de confianza al 95% de $(-0.03, 0.23)$, s
 Se aplica logaritmo a la serie:
 
 ```{r}
-serie <- log(serie)
+serie_trans <- log(serie)
 ```
 
 ```{r}
-serie |> mstl() |> autoplot() +
+serie_trans |> mstl() |> autoplot() +
   labs(title = "Descomposición STL de la serie transformada") +
   theme_minimal()
 ```
@@ -352,7 +353,7 @@ La descomposición STL confirma que la serie transformada es no estacionaria en 
 Para determinar el número de diferencias ordinarias y estacionales ($d$ y $D$), se dibujan las 4 ACFs de $\log(Z_t)$, $\nabla\log(Z_t)$ $\nabla_s\log(Z_t)$ y $\nabla\nabla_s\log{Z_t}$, donde $Z_t$ representa la serie original:
 
 ```{r}
-diferenciaciones <- bc_dif(z = serie)
+diferenciaciones <- bc_dif(z = serie_trans)
 ```
 
 ```{r, fig.width=6, fig.height=7}
@@ -418,15 +419,15 @@ Descompone la serie observada en una tendencia determinística, una caminata ale
 - **Criterio de decisión:** Prueba de cola derecha. Se rechaza $H_0$ (estacionariedad) si $\text{KPSS} > \text{valor crítico}$ (o si $\text{valor-}p < 0.05$).
 
 ```{r}
-adf.test(serie, alternative = "stationary")
-pp.test(serie, alternative = "stationary", type = "Z(t_alpha)")
-kpss.test(serie, null = "Level")
+adf.test(serie_trans, alternative = "stationary")
+pp.test(serie_trans, alternative = "stationary", type = "Z(t_alpha)")
+kpss.test(serie_trans, null = "Level")
 ```
 
 Los tres resultados son consistentes en que la serie no es estacionaria.
 
 ```{r}
-serie_dif <- diff(serie, differences = 1)
+serie_dif <- diff(serie_trans, differences = 1)
 ```
 
 ```{r}
@@ -435,7 +436,7 @@ pp.test(serie_dif, alternative = "stationary", type = "Z(t_alpha)")
 kpss.test(serie_dif, null = "Level")
 ```
 
-En conclusión, es suficiente con una diferencia ordinaria **(**$d = 1, D = 0$):
+En conclusión, es suficiente con una diferencia ordinaria ($d = 1, D = 0$):
 
 Si se usan las funciones `nsdiffs` y `ndiffs` se obtienen las mismas conclusiones:
 
@@ -514,6 +515,7 @@ Ambas pruebas coinciden en que la media de $W_t$ no difiere estadísticamente de
 
 Como ya se vió en el paso anterior, para esta serie de tiempo no se debe incluir la constante o intercepto. Esta decisión se trae hasta los criterios de información en `incluir_constante = FALSE`.
 
+
 ```{r}
 candidatos <- list(c(0,1,0,1), c(0,1,1,0), c(0,1,1,1),
   c(1,0,0,1), c(1,0,1,0), c(1,0,1,1),
@@ -526,12 +528,13 @@ comparar_candidatos(w = serie_dif, candidatos = candidatos, incluir_constante = 
 
 ```
 
-De acuerdo a la tabla comparativa entre los modelos planteados, los dos modelos con valores más bajos en los criterios fueron $\text{SARIMA}(1,1,0)(1,0,1)_{12}$ y $\text{SARIMA}(1,1,1)(1,0,1)_{12}$, donde el primero supera por diferencias de aproximadamente 2 en AIC y BIC, sin embargo, en el SBC está por arriba por alrededor de 5 puntos, este es el mayor indicador para elegir como modelo ganador a $\text{SARIMA}(1,1,0)(1,0,1)_{12}$.
+De acuerdo a la tabla comparativa entre los modelos planteados, los dos modelos con valores más bajos en los criterios fueron $\text{SARIMA}(1,1,0)(1,0,1)_{12}$ y $\text{SARIMA}(1,1,1)(1,0,1)_{12}$, donde el primero supera por diferencias de aproximadamente 2 en AIC y BIC, sin embargo, en el SBC está por arriba por alrededor de 5 punto. Este es el mayor criterior considerado para elegir como modelo ganador a $\text{SARIMA}(1,1,0)(1,0,1)_{12}$.
 
 ### Diagnósticos
 
 ```{r}
-supuestos <- validar_sarima(z=serie, orden = c(1,1,0), estacional = c(1,0,1), incluir_constante = FALSE)
+supuestos <- validar_sarima(z=serie_trans, orden = c(1,1,0), estacional = c(1,0,1), 
+                            incluir_constante = FALSE)
 ```
 
 ```{r}
@@ -542,38 +545,90 @@ supuestos$ljung_box
 supuestos$graf_acf
 ```
 
-Para todos los valores de $K$ no se rechaza $H_0$ en la prueba de Ljung-Box, por lo que, con un nivel de significancia del 5%, hay evidencia muestral suficiente para sugerir que no hay autocorrelación significativa en los residuos hasta el rezago $K$ (para los 3 $K$), por lo que el modelo logra captar bien la estructura temporal. Esto también se concluye con la ACF de los residuos, donde ningún rezago supera la banda de significancia.
+Para todos los valores de $K$ no se rechaza $H_0$ en la prueba de Ljung-Box, por lo que, con un nivel de significancia del 5%, hay evidencia muestral suficiente para sugerir que no hay autocorrelación significativa en los residuos hasta el rezago $K$ (para los 3 $K$), por lo que el modelo logra captar bien la estructura temporal. Esto también se concluye con la ACF de los residuos, donde solo un rezago supera la banda de significancia.
 
 ```{r}
 supuestos$coeficientes
 ```
 
-Todos los coeficientes superan el umbral $\vert{}t\vert{} > 2$ (`ar1` con $t = -3,36$, `sar1` con $t = 18,41$ y `sma1` con $t = 4,02$), por lo que individualmente aportan información al ajuste.
+Todos los coeficientes superan el umbral $|t| > 2$, por lo que individualmente aportan información al ajuste.
 
-El parámetro autorregresivo vale $\hat{\phi}_1 = -0,2940$, ubicándose claramente dentro de la región de estacionariedad ($\vert{}\hat{\phi}_1\vert{} < 1$). El coeficiente autorregresivo estacional vale $\hat{\Phi}_1 = 0,9782$ (muy cercano a 1). Esto indica que el polinomio $(1 - 0,9782 B^{12})$ está imitando un operador de diferencia estacional $\nabla_{12} = (1 - B^{12})$. Al mismo tiempo, el parámetro de media móvil estacional es muy alto ($\hat{\Theta}_1 = 0,8381$). Cuando en un modelo estacional mixto $(1,0,1)_{12}$ tanto $\hat{\Phi}_1$ como $\hat{\Theta}_1$ son muy cercanos a $1$, ambos factores tienden a cancelarse entre sí ($\frac{1 - 0,8381 B^{12}}{1 - 0,9782 B^{12}}$).
+El parámetro autorregresivo vale $\hat{\phi}_1 = 0.5397$, ubicándose claramente dentro de la región de estacionariedad ($\vert{}\hat{\phi}_1\vert{} < 1$). Tanto el coeficiente autorregresivo estacional como el de media móvil están muy cercanos a 1 (0.981 y 0.887). El polinomio $(1 - 0,9891B^{12})$ está intentando emular un operador de diferencia estacional $\nabla_{12} = (1 - B^{12})$, lo que vuelve numéricamente inestable el modelo cuando se reestima en las ventanas de origen móvil. El parámetro de media móvil compromete la invertibilidad del proceso. Estos dos comportamientos introducen sobreparametrización en el rezago 12. Para corregir esta inestabilidad se pasa la estructura estacional $(1,0,1)_{12}$ por una más parsimoniosa, si se revisa de nuevo la tabla donde se comparan los modelos candidatos según los criterios establecidos el mejor modelo para resolver esta situación es $(1,1,0)(1,0,0)_{12}$. Así este último modelo se convierte en el nuevo ganador y se procede a evaluar sus respectivos supuestos:
 
 ```{r}
-supuestos$normalidad
+supuestos_p <- validar_sarima(z=serie_trans, orden = c(1,1,0), estacional = c(1,0,0), 
+                            incluir_constante = FALSE)
 ```
 
 ```{r}
-supuestos$graf_qq
+supuestos_p$ljung_box
 ```
-
-La prueba de Jarque-Bera tiene un valor p \> 0.05, por lo que con un nivel de significancia del 5%, no se rechaza $H_0$, así se acepta normalidad en los residuos. Esto también se ve en la asímetria (muy cercana a 0) y en la curtosis (aproximadamente 3). El QQ-plot tiene la mayoría de puntos pegados de la línea teórica, a excepción de algunos puntos en los extremos, aunque estos representan una porción considerablemente pequeña en comparación al número total de residuos, por lo que se acepta normalidad de forma visual también.
 
 ```{r}
-supuestos$sobreajuste
+supuestos_p$graf_acf
 ```
 
-Agregar un segundo término autorregresivo (`ar2` en $\text{SARIMA}(2,1,0)(1,0,1)_{12}$) resulta estadísticamente no significativo ($\hat{\phi}_2 = -0,1236$, $t = -1,40$, $\vert{}t\vert{} \le 2$), por lo que el orden $p = 1$ es suficiente.
+```{r}
+supuestos_p$coeficientes
+```
 
-Agregar un término de media móvil (`ma1` en $\text{SARIMA}(1,1,1)(1,0,1)_{12}$) hace que no se cumple invertibilidad ($\hat{\theta_1}=1$). Un parámetro MA con $\vert{}\hat{\theta}\vert{} \ge 0,99$ evidencia sobre-diferenciación y cancelación con el operador $\nabla$, invalidando este modelo.
+```{r}
+supuestos_p$normalidad
+```
 
-Tanto al incorporar `sar2` ($\text{SARIMA}(1,1,0)(2,0,1)_{12}$, $\hat{\Phi}_2 = -0,1979$, $t = -2,02$) como al incorporar `sma2` ($\text{SARIMA}(1,1,0)(1,0,2)_{12}$, $\hat{\Theta}_2 = 0,1864$, $t = 2,03$), los estadísticos quedan apenas en el borde del umbral crítico ($\vert{}t\vert{} \approx 2$).
+```{r}
+supuestos_p$graf_qq
+```
 
-Este comportamiento no responde a una verdadera estructura estacional de orden 2, sino a una consecuencia directa de la **casi raíz unitaria estacional** ($\hat{\Phi}_1 = 0,9782$) y la **casi cancelación de factores** ($\hat{\Phi}_1 \approx \hat{\Theta}_1$) detectadas en el modelo base, que vuelven inestable la estimación al añadir más parámetros en $B^{12}$.
+```{r}
+supuestos_p$sobreajuste
+```
 
-Las pruebas de sobreajuste confirman que el reloj regular no requiere mayor complejidad, pero que la parte estacional $(1,0,1)_{12}$ presenta redundancia y proximidad a una raíz unitaria estacional. En lugar de escalar a modelos de orden estacional 2, el diagnóstico indica que se debe reemplazar $(1,0,1)_{12}$ por una estructura estacional más parsimoniosa: ya sea introduciendo la diferencia estacional ($D = 1$) mediante $\text{SARIMA}(1,1,0)(0,1,1)_{12}$ (o $(0,1,1)(0,1,1)_{12}$) para absorber la raíz unitaria en $B^{12}$, o manteniendo $D = 0$ con un único factor estacional simple ($\text{SARIMA}(1,1,0)(1,0,0)_{12}$ o $(1,1,0)(0,0,1)_{12}$.
+Aunque cumple normalidad, Ljung-Box y ya no está presente el problema del modelo anterior, la tabla de sobreajuste muestra que, si bien ar2 ($t = 1,47$) y ma1 ($t = 1,30$) son no significativos y sma1 ($t = 3,95$) se descarta por remitir al modelo inestable $(1,0,1)_{12}$, el segundo rezago estacional sar2 ($\hat{\Phi}_2 = 0,1957$) arroja un estadístico $t = 2,13$ (mayor al umbral crítico de $1,96$). Esto indica que un único término $\text{SAR}(1)_{12}$ deja dependencia interanual remanente. Se procede a agregar una componente ar de más:
+
+```{r}
+supuestos_p2 <- validar_sarima(z=serie_trans, orden = c(1,1,0), estacional = c(2,0,0), 
+                            incluir_constante = FALSE)
+```
+
+```{r}
+supuestos_p2$ljung_box
+```
+```{r}
+supuestos_p2$graf_acf
+```
+
+```{r}
+supuestos_p2$coeficientes
+```
+```{r}
+supuestos_p2$normalidad
+```
+```{r}
+supuestos_p2$graf_qq
+```
+
+```{r}
+supuestos_p2$sobreajuste
+```
+
+Al incorporar sar2 todos sus coeficientes (ar1, sar1 y sar2) son estadísticamente significativos y estables lejos del círculo unitario, se mantienen la normalidad y la ausencia de autocorrelación en Ljung-Box, y en su tabla de sobreajuste ninguna extensión válida supera el umbral crítico (ar2 con $t = 1,03$, ma1 con $t = 0,92$ y sar3 con $t = 1,50$, mientras que sma1 = 0,9742 se invalida por perder invertibilidad):
+
+$\text{SARIMA}(1,1,0)(2,0,0)_{12}$ es el modelo definitivo. 
+
+### Origen móvil
+
+```{r}
+om <- validacion_origen_movil(serie = serie)
+```
+
+```{r}
+om$metricas
+```
+
+```{r}
+om$pronos
+```
+
 
 ## Referencias bibliográficas
