@@ -2621,7 +2621,13 @@ window.Quarto = {
   <li><a href="#constante" id="toc-constante" class="nav-link" data-scroll-target="#constante">Constante</a></li>
   <li><a href="#comparación-entre-candidatos" id="toc-comparación-entre-candidatos" class="nav-link" data-scroll-target="#comparación-entre-candidatos">Comparación entre candidatos</a></li>
   <li><a href="#diagnósticos" id="toc-diagnósticos" class="nav-link" data-scroll-target="#diagnósticos">Diagnósticos</a></li>
+  </ul></li>
+  <li><a href="#validación" id="toc-validación" class="nav-link" data-scroll-target="#validación">Validación</a>
+  <ul class="collapse">
   <li><a href="#origen-móvil" id="toc-origen-móvil" class="nav-link" data-scroll-target="#origen-móvil">Origen móvil</a></li>
+  <li><a href="#cobertura" id="toc-cobertura" class="nav-link" data-scroll-target="#cobertura">Cobertura</a></li>
+  <li><a href="#diebold-mariano" id="toc-diebold-mariano" class="nav-link" data-scroll-target="#diebold-mariano">Diebold-Mariano</a></li>
+  <li><a href="#sensibilidad" id="toc-sensibilidad" class="nav-link" data-scroll-target="#sensibilidad">Sensibilidad</a></li>
   </ul></li>
   <li><a href="#referencias-bibliográficas" id="toc-referencias-bibliográficas" class="nav-link" data-scroll-target="#referencias-bibliográficas">Referencias bibliográficas</a></li>
   </ul>
@@ -3997,50 +4003,1643 @@ $incluir_c
 <p>Al incorporar sar2 todos sus coeficientes (ar1, sar1 y sar2) son estadísticamente significativos y estables lejos del círculo unitario, se mantienen la normalidad y la ausencia de autocorrelación en Ljung-Box, y en su tabla de sobreajuste ninguna extensión válida supera el umbral crítico (ar2 con <span class="math inline">\(t = 1,03\)</span>, ma1 con <span class="math inline">\(t = 0,92\)</span> y sar3 con <span class="math inline">\(t = 1,50\)</span>, mientras que sma1 = 0,9742 se invalida por perder invertibilidad):</p>
 <p><span class="math inline">\(\text{SARIMA}(1,1,0)(2,0,0)_{12}\)</span> es el modelo definitivo.</p>
 </section>
+</section>
+<section id="validación" class="level2">
+<h2 class="anchored" data-anchor-id="validación">Validación</h2>
+<p>El SARIMA no mejora de forma distinguible a los referentes de suavizamiento exponencial ni al ingenuo en ningún horizonte de uno a seis meses. Solo tiene el menor MASE a un mes (0.403 frente a 0.410 de SES y 0.498 del ingenuo), diferencia que la prueba de Diebold-Mariano no distingue del ruido muestral (p = 0.43 y 0.24), y supera a las medias estacionales a uno y dos meses. Desde tres meses su error crece más rápido que el de los referentes, hasta un MASE de 3.31 a seis meses frente a 2.27 del ingenuo. Sus intervalos al 80 y 95 % cubren entre 0.81 y 0.94 y entre 0.97 y 1.00, es decir, son calibrados o conservadores, mientras que los del ingenuo subcubren (entre 0.16 y 0.48 al 80 %). El resultado se sostiene con ventana deslizante y al excluir los objetivos de 2024.</p>
 <section id="origen-móvil" class="level3">
 <h3 class="anchored" data-anchor-id="origen-móvil">Origen móvil</h3>
+<p>Se usa <span class="math inline">\(K = 31\)</span> orígenes (lo que deja una ventana inicial de entrenamiento de <span class="math inline">\(T_{\text{train}} = 96\)</span> meses). En primer lugar <span class="math inline">\(T_{\text{train}} = 96\)</span> meses equivale exactamente a 8 añoscompletos (enero de 2015 a diciembre de 2022), de modo que los 12 meses del año tienen exactamente la misma representación (8 observaciones por mes) al estimar los parámetros iniciales y el escalador <span class="math inline">\(q_{\text{naive}}\)</span> del MASE. La ventana inicial (2015–2022) ya incorpora dos ondas epidémicas previas (2016 y 2020), mientras que los 31 orígenes móviles (desde diciembre de 2022 hasta junio de 2025, evaluando pronósticos entre enero de 2023 y diciembre de 2025) cubren tanto periodos endémicos como el brote epidémico de 2024 y su descenso posterior en 2025. Al detener el último origen en junio de 2025 (<span class="math inline">\(t = 126\)</span>), todos los horizontes (<span class="math inline">\(h = 1, 2, \dots, 6\)</span>) se evalúan exactamente sobre los mismos <span class="math inline">\(K = 31\)</span> orígenes, evitando que los horizontes largos pierdan observaciones al final de la serie.</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb61"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb61-1"><a href="#cb61-1" aria-hidden="true" tabindex="-1"></a>om <span class="ot">&lt;-</span> <span class="fu">validacion_origen_movil</span>(<span class="at">serie =</span> serie)</span></code></pre></div><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></div>
-</div>
-<div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb62"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb62-1"><a href="#cb62-1" aria-hidden="true" tabindex="-1"></a>om<span class="sc">$</span>metricas</span></code></pre></div><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-stdout">
-<pre><code># A tibble: 24 × 4
-   horizonte modelo   RMSE  MASE
-       &lt;int&gt; &lt;chr&gt;   &lt;dbl&gt; &lt;dbl&gt;
- 1         1 ETS     2107. 0.320
- 2         1 Naive   2299. 0.383
- 3         1 SARIMA  2055. 0.310
- 4         1 SNaive 12015. 2.09 
- 5         2 ETS     4016. 0.595
- 6         2 Naive   4066. 0.667
- 7         2 SARIMA  4380. 0.655
- 8         2 SNaive 12210. 2.11 
- 9         3 ETS     6268. 0.908
-10         3 Naive   5698. 0.926
-# ℹ 14 more rows</code></pre>
-</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb61"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb61-1"><a href="#cb61-1" aria-hidden="true" tabindex="-1"></a>om <span class="ot">&lt;-</span> <span class="fu">validacion_origen_movil</span>(serie, <span class="at">orden =</span> <span class="fu">c</span>(<span class="dv">1</span>,<span class="dv">1</span>,<span class="dv">0</span>), <span class="at">estacional =</span> <span class="fu">c</span>(<span class="dv">2</span>,<span class="dv">0</span>,<span class="dv">0</span>))</span></code></pre></div><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb64"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb64-1"><a href="#cb64-1" aria-hidden="true" tabindex="-1"></a>om<span class="sc">$</span>pronos</span></code></pre></div><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-stdout">
-<pre><code># A fable: 744 x 6 [1M]
-# Key:     .id, .model [124]
-     .id .model     index            value .mean horizonte
-   &lt;int&gt; &lt;chr&gt;      &lt;mth&gt;           &lt;dist&gt; &lt;dbl&gt;     &lt;int&gt;
- 1     1 SARIMA 2023 ene. t(N(8.7, 0.031)) 6095.         1
- 2     1 SARIMA 2023 feb.  t(N(8.7, 0.11)) 6468.         2
- 3     1 SARIMA 2023 mar.  t(N(8.7, 0.22)) 6932.         3
- 4     1 SARIMA 2023 abr.  t(N(8.7, 0.36)) 7318.         4
- 5     1 SARIMA 2023 may.  t(N(8.9, 0.51)) 9074.         5
- 6     1 SARIMA 2023 jun.  t(N(8.9, 0.68)) 9868.         6
- 7     1 ETS    2023 ene. t(N(8.7, 0.038)) 6365.         1
- 8     1 ETS    2023 feb.   t(N(8.8, 0.1)) 6871.         2
- 9     1 ETS    2023 mar.   t(N(8.8, 0.2)) 7439.         3
-10     1 ETS    2023 abr.  t(N(8.8, 0.32)) 8072.         4
-# ℹ 734 more rows</code></pre>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb62"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb62-1"><a href="#cb62-1" aria-hidden="true" tabindex="-1"></a>om<span class="sc">$</span>tabla_mase</span></code></pre></div><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="table caption-top table-sm table-striped small">
+<caption>MASE fuera de muestra por horizonte ( K = 31 orígenes, ventana creciente )</caption>
+<thead>
+<tr class="header">
+<th style="text-align: right;" data-quarto-table-cell-role="th">Horizonte</th>
+<th style="text-align: right;" data-quarto-table-cell-role="th">ETS</th>
+<th style="text-align: right;" data-quarto-table-cell-role="th">MediasEst</th>
+<th style="text-align: right;" data-quarto-table-cell-role="th">Naive</th>
+<th style="text-align: right;" data-quarto-table-cell-role="th">SARIMA</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0.410</td>
+<td style="text-align: right;">2.557</td>
+<td style="text-align: right;">0.498</td>
+<td style="text-align: right;">0.403</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0.777</td>
+<td style="text-align: right;">2.597</td>
+<td style="text-align: right;">0.897</td>
+<td style="text-align: right;">0.866</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">1.216</td>
+<td style="text-align: right;">2.646</td>
+<td style="text-align: right;">1.277</td>
+<td style="text-align: right;">1.415</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">1.680</td>
+<td style="text-align: right;">2.685</td>
+<td style="text-align: right;">1.634</td>
+<td style="text-align: right;">2.039</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">2.149</td>
+<td style="text-align: right;">2.713</td>
+<td style="text-align: right;">1.969</td>
+<td style="text-align: right;">2.669</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">2.636</td>
+<td style="text-align: right;">2.719</td>
+<td style="text-align: right;">2.269</td>
+<td style="text-align: right;">3.310</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb63"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb63-1"><a href="#cb63-1" aria-hidden="true" tabindex="-1"></a>om<span class="sc">$</span>tabla_rmse</span></code></pre></div><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="table caption-top table-sm table-striped small">
+<caption>RMSE fuera de muestra por horizonte ( K = 31 orígenes, ventana creciente )</caption>
+<thead>
+<tr class="header">
+<th style="text-align: right;" data-quarto-table-cell-role="th">Horizonte</th>
+<th style="text-align: right;" data-quarto-table-cell-role="th">ETS</th>
+<th style="text-align: right;" data-quarto-table-cell-role="th">MediasEst</th>
+<th style="text-align: right;" data-quarto-table-cell-role="th">Naive</th>
+<th style="text-align: right;" data-quarto-table-cell-role="th">SARIMA</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">2107</td>
+<td style="text-align: right;">11435</td>
+<td style="text-align: right;">2299</td>
+<td style="text-align: right;">2055</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">4016</td>
+<td style="text-align: right;">11428</td>
+<td style="text-align: right;">4066</td>
+<td style="text-align: right;">4380</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">6268</td>
+<td style="text-align: right;">11425</td>
+<td style="text-align: right;">5698</td>
+<td style="text-align: right;">7125</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">8621</td>
+<td style="text-align: right;">11419</td>
+<td style="text-align: right;">7073</td>
+<td style="text-align: right;">10207</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">11124</td>
+<td style="text-align: right;">11411</td>
+<td style="text-align: right;">8216</td>
+<td style="text-align: right;">13407</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">13487</td>
+<td style="text-align: right;">11386</td>
+<td style="text-align: right;">9088</td>
+<td style="text-align: right;">16589</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb64"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb64-1"><a href="#cb64-1" aria-hidden="true" tabindex="-1"></a>om<span class="sc">$</span>grafico_curva</span></code></pre></div><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img role="img" src="data:image/png;base64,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" class="img-fluid figure-img" width="672"></p>
+</figure>
 </div>
 </div>
+</div>
+<p>A partir de las dos tablas y grafico anteriores se puede observar que el SARIMA no parece ser la mejor opción en horizontes mayores o iguales a 2. En primer lugar, el error de las medias estacionales no crece a medida que aumenta el horizonte, cosa que sí pasa con los demás modelos, el MASE de Naive pasa de 0.50 a 2.27, el de ETS de 0.41 a 2.64 y el del SARIMA de 0.40 a 3.31, pero el SARIMA es el que más se degrada, con un error ocho veces mayor a h = 6 que a h = 1.</p>
+<p>Cuando <span class="math inline">\(h=1\)</span> el SARIMA es el mejor modelo (MASE de 0.403 y RMSE de 2055), luego (no muy alejado) está el suavizamiento exponencial (MASE de 0.41 y RMSE de 2107). Cuando <span class="math inline">\(h=2\)</span>, el suavizamiento exponencial es el mejor en MASE (0.777) y en RMSE (4016). Con <span class="math inline">\(h=3\)</span>, el modelo con menor MASE es el suvizamiento exponencial (1.216), pero el que tiene menor RMSE es el ingenuo (5698). A partir de <span class="math inline">\(h=4\)</span>, tanto para el MASE como para el RMSE el modelo con valores más pequeños es el referente ingenuo.</p>
+<p>El gráfico de medias estacionales es plano porque la serie casi no tiene estacionalidad anual estable, su RMSE es casi constante (alrededor de 11 400). Ya se vió anteriormente que dominan ciclos epidémicos de varios años, no un patrón anual repetido. Funciona como un piso de referencia, no como un competidor serio.</p>
+<p>Un MASE mayor a 1 significa que el error supera esa variación típica. Eso ocurre desde <span class="math inline">\(h = 3\)</span> en casi todos los modelos. Parte del nivel alto viene de que el entrenamiento nunca vio un brote como el de 2024, así que la escala es pequeña frente al error de prueba.</p>
+<p>Con <span class="math inline">\(h = 6\)</span> el SARIMA pierde incluso contra las medias estacionales,su MASE es 3.31 contra 2.72, y su RMSE 16589 contra 11386. Que un modelo dinámico quede por debajo de un referente plano es una señal de alerta. Una posible explicación es el brote de 2024. Un modelo con una diferencia y componente autorregresivo extrapola el impulso de la subida y sobrepasa el pico.</p>
+</section>
+<section id="cobertura" class="level3">
+<h3 class="anchored" data-anchor-id="cobertura">Cobertura</h3>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb65"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb65-1"><a href="#cb65-1" aria-hidden="true" tabindex="-1"></a>om<span class="sc">$</span>tablas_cobertura<span class="sc">$</span>nivel_80</span></code></pre></div><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="table caption-top table-sm table-striped small">
+<caption>Cobertura empírica del 80 % por horizonte (K = 31 orígenes, ventana creciente)</caption>
+<thead>
+<tr class="header">
+<th style="text-align: right;" data-quarto-table-cell-role="th">Horizonte</th>
+<th style="text-align: right;" data-quarto-table-cell-role="th">ETS</th>
+<th style="text-align: right;" data-quarto-table-cell-role="th">MediasEst</th>
+<th style="text-align: right;" data-quarto-table-cell-role="th">Naive</th>
+<th style="text-align: right;" data-quarto-table-cell-role="th">SARIMA</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0.87</td>
+<td style="text-align: right;">0.39</td>
+<td style="text-align: right;">0.48</td>
+<td style="text-align: right;">0.94</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0.87</td>
+<td style="text-align: right;">0.39</td>
+<td style="text-align: right;">0.42</td>
+<td style="text-align: right;">0.90</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">0.87</td>
+<td style="text-align: right;">0.39</td>
+<td style="text-align: right;">0.42</td>
+<td style="text-align: right;">0.87</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">0.90</td>
+<td style="text-align: right;">0.39</td>
+<td style="text-align: right;">0.32</td>
+<td style="text-align: right;">0.84</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">0.87</td>
+<td style="text-align: right;">0.39</td>
+<td style="text-align: right;">0.29</td>
+<td style="text-align: right;">0.87</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">0.90</td>
+<td style="text-align: right;">0.42</td>
+<td style="text-align: right;">0.16</td>
+<td style="text-align: right;">0.81</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb66"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb66-1"><a href="#cb66-1" aria-hidden="true" tabindex="-1"></a>om<span class="sc">$</span>tablas_cobertura<span class="sc">$</span>nivel_95</span></code></pre></div><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="table caption-top table-sm table-striped small">
+<caption>Cobertura empírica del 95 % por horizonte (K = 31 orígenes, ventana creciente)</caption>
+<thead>
+<tr class="header">
+<th style="text-align: right;" data-quarto-table-cell-role="th">Horizonte</th>
+<th style="text-align: right;" data-quarto-table-cell-role="th">ETS</th>
+<th style="text-align: right;" data-quarto-table-cell-role="th">MediasEst</th>
+<th style="text-align: right;" data-quarto-table-cell-role="th">Naive</th>
+<th style="text-align: right;" data-quarto-table-cell-role="th">SARIMA</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0.97</td>
+<td style="text-align: right;">0.55</td>
+<td style="text-align: right;">0.61</td>
+<td style="text-align: right;">0.97</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0.97</td>
+<td style="text-align: right;">0.55</td>
+<td style="text-align: right;">0.61</td>
+<td style="text-align: right;">0.97</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">1.00</td>
+<td style="text-align: right;">0.55</td>
+<td style="text-align: right;">0.61</td>
+<td style="text-align: right;">0.97</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">1.00</td>
+<td style="text-align: right;">0.55</td>
+<td style="text-align: right;">0.48</td>
+<td style="text-align: right;">1.00</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">1.00</td>
+<td style="text-align: right;">0.52</td>
+<td style="text-align: right;">0.45</td>
+<td style="text-align: right;">1.00</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">1.00</td>
+<td style="text-align: right;">0.52</td>
+<td style="text-align: right;">0.39</td>
+<td style="text-align: right;">1.00</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p>Los intervalos del SARIMA y de ETS cubren entre el 81 y el 94 % al nivel nominal del 80 % y entre el 97 y el 100 % al del 95 %, es decir, son calibrados o conservadores en los seis horizontes; con 31 orígenes, el margen de muestreo es de ±0.14 y ±0.08, por lo que las diferencias menores a un origen (0.03) no son evidencia. Los intervalos de Naive van de forma progresiva (de 0.48 a 0.16 al 80 %), y los de las medias estacionales no superan 0.55, de modo que su incertidumbre declarada no es utilizable.</p>
+</section>
+<section id="diebold-mariano" class="level3">
+<h3 class="anchored" data-anchor-id="diebold-mariano">Diebold-Mariano</h3>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb67"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb67-1"><a href="#cb67-1" aria-hidden="true" tabindex="-1"></a>dm <span class="ot">&lt;-</span> <span class="fu">dm_origen_movil</span>(om)</span>
+<span id="cb67-2"><a href="#cb67-2" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(dm)</span></code></pre></div><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: right;">horizonte</th>
+<th style="text-align: left;">referente</th>
+<th style="text-align: right;">estadistico</th>
+<th style="text-align: right;">p_valor</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">-0.1770577</td>
+<td style="text-align: right;">0.4303265</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">-3.8603516</td>
+<td style="text-align: right;">0.0002798</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">-0.7260655</td>
+<td style="text-align: right;">0.2367128</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">1.0459985</td>
+<td style="text-align: right;">0.8480416</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">-2.0640767</td>
+<td style="text-align: right;">0.0238760</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">0.4533946</td>
+<td style="text-align: right;">0.6732364</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">1.1547216</td>
+<td style="text-align: right;">0.8713401</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">-1.2950150</td>
+<td style="text-align: right;">0.1025966</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">0.9510506</td>
+<td style="text-align: right;">0.8254108</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">1.7648598</td>
+<td style="text-align: right;">0.9561165</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">-0.3490006</td>
+<td style="text-align: right;">0.3647633</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">1.1079371</td>
+<td style="text-align: right;">0.8616535</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">1.5468809</td>
+<td style="text-align: right;">0.9338113</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">0.4189593</td>
+<td style="text-align: right;">0.6608848</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">1.1163941</td>
+<td style="text-align: right;">0.8634421</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">1.3816262</td>
+<td style="text-align: right;">0.9113550</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">0.7572977</td>
+<td style="text-align: right;">0.7726106</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">1.1036097</td>
+<td style="text-align: right;">0.8607317</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb68"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb68-1"><a href="#cb68-1" aria-hidden="true" tabindex="-1"></a>dm1 <span class="ot">&lt;-</span> <span class="fu">dm_origen_movil</span>(om, <span class="at">alternative =</span> <span class="st">&quot;greater&quot;</span>)</span>
+<span id="cb68-2"><a href="#cb68-2" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(dm1)</span></code></pre></div><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: right;">horizonte</th>
+<th style="text-align: left;">referente</th>
+<th style="text-align: right;">estadistico</th>
+<th style="text-align: right;">p_valor</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">-0.1770577</td>
+<td style="text-align: right;">0.5696735</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">-3.8603516</td>
+<td style="text-align: right;">0.9997202</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">-0.7260655</td>
+<td style="text-align: right;">0.7632872</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">1.0459985</td>
+<td style="text-align: right;">0.1519584</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">-2.0640767</td>
+<td style="text-align: right;">0.9761240</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">0.4533946</td>
+<td style="text-align: right;">0.3267636</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">1.1547216</td>
+<td style="text-align: right;">0.1286599</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">-1.2950150</td>
+<td style="text-align: right;">0.8974034</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">0.9510506</td>
+<td style="text-align: right;">0.1745892</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">1.7648598</td>
+<td style="text-align: right;">0.0438835</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">-0.3490006</td>
+<td style="text-align: right;">0.6352367</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">1.1079371</td>
+<td style="text-align: right;">0.1383465</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">1.5468809</td>
+<td style="text-align: right;">0.0661887</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">0.4189593</td>
+<td style="text-align: right;">0.3391152</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">1.1163941</td>
+<td style="text-align: right;">0.1365579</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">1.3816262</td>
+<td style="text-align: right;">0.0886450</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">0.7572977</td>
+<td style="text-align: right;">0.2273894</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">1.1036097</td>
+<td style="text-align: right;">0.1392683</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p>La prueba de Diebold- Mariano, corregida por horizonte y con pérdida cuadrática, indica que el SARIMA supera a las medias estacionales a uno y dos meses (valor p = 0.0003 y 0.024), pero no se distingue ni del suavizamiento exponencial ni del ingenuo en ningún horizonte. En la alternativa contraria,el suavizamiento exponencial resulta mejor que el SARIMA a cuatro meses (valor-p = 0.044), con evidencia marginal a cinco y seis (valor-p = 0.066 y 0.089), esta diferencia no se sostiene al corregir por las 18 comparaciones realizadas. Con 31 orígenes traslapados la potencia es baja, de modo que no rechazar no es evidencia de igualdad</p>
+</section>
+<section id="sensibilidad" class="level3">
+<h3 class="anchored" data-anchor-id="sensibilidad">Sensibilidad</h3>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb69"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb69-1"><a href="#cb69-1" aria-hidden="true" tabindex="-1"></a>anio <span class="ot">&lt;-</span> <span class="cf">function</span>(f) <span class="fu">as.integer</span>(<span class="fu">format</span>(<span class="fu">as.Date</span>(f), <span class="st">&quot;%Y&quot;</span>))</span>
+<span id="cb69-2"><a href="#cb69-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb69-3"><a href="#cb69-3" aria-hidden="true" tabindex="-1"></a>om_sin24 <span class="ot">&lt;-</span> om</span>
+<span id="cb69-4"><a href="#cb69-4" aria-hidden="true" tabindex="-1"></a>om_sin24<span class="sc">$</span>errores <span class="ot">&lt;-</span> om<span class="sc">$</span>errores <span class="sc">|&gt;</span> dplyr<span class="sc">::</span><span class="fu">filter</span>(<span class="fu">anio</span>(fecha) <span class="sc">!=</span> <span class="dv">2024</span>)</span>
+<span id="cb69-5"><a href="#cb69-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb69-6"><a href="#cb69-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Métricas</span></span>
+<span id="cb69-7"><a href="#cb69-7" aria-hidden="true" tabindex="-1"></a>om_sin24<span class="sc">$</span>metricas <span class="ot">&lt;-</span> om_sin24<span class="sc">$</span>errores <span class="sc">|&gt;</span></span>
+<span id="cb69-8"><a href="#cb69-8" aria-hidden="true" tabindex="-1"></a>  dplyr<span class="sc">::</span><span class="fu">group_by</span>(horizonte, modelo) <span class="sc">|&gt;</span></span>
+<span id="cb69-9"><a href="#cb69-9" aria-hidden="true" tabindex="-1"></a>  dplyr<span class="sc">::</span><span class="fu">summarise</span>(<span class="at">RMSE =</span> <span class="fu">sqrt</span>(<span class="fu">mean</span>(e<span class="sc">^</span><span class="dv">2</span>)), <span class="at">MASE =</span> <span class="fu">mean</span>(e_esc),</span>
+<span id="cb69-10"><a href="#cb69-10" aria-hidden="true" tabindex="-1"></a>                   <span class="at">n =</span> dplyr<span class="sc">::</span><span class="fu">n</span>(), <span class="at">.groups =</span> <span class="st">&quot;drop&quot;</span>)</span>
+<span id="cb69-11"><a href="#cb69-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb69-12"><a href="#cb69-12" aria-hidden="true" tabindex="-1"></a><span class="co"># Cobertura</span></span>
+<span id="cb69-13"><a href="#cb69-13" aria-hidden="true" tabindex="-1"></a>om_sin24<span class="sc">$</span>cobertura <span class="ot">&lt;-</span> om_sin24<span class="sc">$</span>errores <span class="sc">|&gt;</span></span>
+<span id="cb69-14"><a href="#cb69-14" aria-hidden="true" tabindex="-1"></a>  dplyr<span class="sc">::</span><span class="fu">group_by</span>(horizonte, modelo) <span class="sc">|&gt;</span></span>
+<span id="cb69-15"><a href="#cb69-15" aria-hidden="true" tabindex="-1"></a>  dplyr<span class="sc">::</span><span class="fu">summarise</span>(<span class="at">cob80 =</span> <span class="fu">mean</span>(dentro80), <span class="at">cob95 =</span> <span class="fu">mean</span>(dentro95),</span>
+<span id="cb69-16"><a href="#cb69-16" aria-hidden="true" tabindex="-1"></a>                   <span class="at">n =</span> dplyr<span class="sc">::</span><span class="fu">n</span>(), <span class="at">.groups =</span> <span class="st">&quot;drop&quot;</span>)</span>
+<span id="cb69-17"><a href="#cb69-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb69-18"><a href="#cb69-18" aria-hidden="true" tabindex="-1"></a><span class="co"># Diebold-Mariano en ambas direcciones</span></span>
+<span id="cb69-19"><a href="#cb69-19" aria-hidden="true" tabindex="-1"></a>dm24_menor  <span class="ot">&lt;-</span> <span class="fu">dm_origen_movil</span>(om_sin24, <span class="at">alternative =</span> <span class="st">&quot;less&quot;</span>)</span>
+<span id="cb69-20"><a href="#cb69-20" aria-hidden="true" tabindex="-1"></a>dm24_mayor  <span class="ot">&lt;-</span> <span class="fu">dm_origen_movil</span>(om_sin24, <span class="at">alternative =</span> <span class="st">&quot;greater&quot;</span>)</span></code></pre></div><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb70"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb70-1"><a href="#cb70-1" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(om_sin24<span class="sc">$</span>metricas)</span></code></pre></div><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: right;">horizonte</th>
+<th style="text-align: left;">modelo</th>
+<th style="text-align: right;">RMSE</th>
+<th style="text-align: right;">MASE</th>
+<th style="text-align: right;">n</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">1734.163</td>
+<td style="text-align: right;">0.3375713</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">5318.605</td>
+<td style="text-align: right;">1.4056239</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">1635.066</td>
+<td style="text-align: right;">0.3480010</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">SARIMA</td>
+<td style="text-align: right;">1712.607</td>
+<td style="text-align: right;">0.3204429</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">2664.626</td>
+<td style="text-align: right;">0.5079779</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">5295.468</td>
+<td style="text-align: right;">1.3762315</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">2328.001</td>
+<td style="text-align: right;">0.5489907</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">SARIMA</td>
+<td style="text-align: right;">2874.976</td>
+<td style="text-align: right;">0.4868169</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">3354.000</td>
+<td style="text-align: right;">0.6806114</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">5285.348</td>
+<td style="text-align: right;">1.3597032</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">2839.275</td>
+<td style="text-align: right;">0.7051293</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">SARIMA</td>
+<td style="text-align: right;">3760.270</td>
+<td style="text-align: right;">0.6481041</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">3886.552</td>
+<td style="text-align: right;">0.7638220</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">5264.412</td>
+<td style="text-align: right;">1.3316168</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">3272.459</td>
+<td style="text-align: right;">0.8354371</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">SARIMA</td>
+<td style="text-align: right;">4946.506</td>
+<td style="text-align: right;">0.8660731</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">4632.739</td>
+<td style="text-align: right;">0.8255699</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">5234.055</td>
+<td style="text-align: right;">1.2921697</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">3909.541</td>
+<td style="text-align: right;">1.0164391</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">SARIMA</td>
+<td style="text-align: right;">6235.407</td>
+<td style="text-align: right;">1.1346859</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">6145.555</td>
+<td style="text-align: right;">1.1875958</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">5146.918</td>
+<td style="text-align: right;">1.2252295</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">5025.007</td>
+<td style="text-align: right;">1.2685633</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">SARIMA</td>
+<td style="text-align: right;">8511.347</td>
+<td style="text-align: right;">1.6464913</td>
+<td style="text-align: right;">19</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb71"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb71-1"><a href="#cb71-1" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(om_sin24<span class="sc">$</span>cobertura) </span></code></pre></div><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: right;">horizonte</th>
+<th style="text-align: left;">modelo</th>
+<th style="text-align: right;">cob80</th>
+<th style="text-align: right;">cob95</th>
+<th style="text-align: right;">n</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">0.8421053</td>
+<td style="text-align: right;">0.9473684</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">0.5263158</td>
+<td style="text-align: right;">0.6842105</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">0.5789474</td>
+<td style="text-align: right;">0.7368421</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">SARIMA</td>
+<td style="text-align: right;">0.8947368</td>
+<td style="text-align: right;">0.9473684</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">0.8947368</td>
+<td style="text-align: right;">0.9473684</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">0.5263158</td>
+<td style="text-align: right;">0.6842105</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">0.5789474</td>
+<td style="text-align: right;">0.8421053</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">SARIMA</td>
+<td style="text-align: right;">0.9473684</td>
+<td style="text-align: right;">0.9473684</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">0.9473684</td>
+<td style="text-align: right;">1.0000000</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">0.5263158</td>
+<td style="text-align: right;">0.6842105</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">0.5789474</td>
+<td style="text-align: right;">0.8421053</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">SARIMA</td>
+<td style="text-align: right;">0.9473684</td>
+<td style="text-align: right;">0.9473684</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">0.9473684</td>
+<td style="text-align: right;">1.0000000</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">0.5263158</td>
+<td style="text-align: right;">0.6842105</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">0.4736842</td>
+<td style="text-align: right;">0.7368421</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">SARIMA</td>
+<td style="text-align: right;">0.9473684</td>
+<td style="text-align: right;">1.0000000</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">0.9473684</td>
+<td style="text-align: right;">1.0000000</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">0.5263158</td>
+<td style="text-align: right;">0.6842105</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">0.4210526</td>
+<td style="text-align: right;">0.6842105</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">SARIMA</td>
+<td style="text-align: right;">0.9473684</td>
+<td style="text-align: right;">1.0000000</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">0.9473684</td>
+<td style="text-align: right;">1.0000000</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">0.5789474</td>
+<td style="text-align: right;">0.6842105</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">0.2631579</td>
+<td style="text-align: right;">0.5789474</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">SARIMA</td>
+<td style="text-align: right;">0.9473684</td>
+<td style="text-align: right;">1.0000000</td>
+<td style="text-align: right;">19</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb72"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb72-1"><a href="#cb72-1" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(dm24_menor)</span></code></pre></div><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: right;">horizonte</th>
+<th style="text-align: left;">referente</th>
+<th style="text-align: right;">estadistico</th>
+<th style="text-align: right;">p_valor</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">-0.1312894</td>
+<td style="text-align: right;">0.4485013</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">-3.3892988</td>
+<td style="text-align: right;">0.0016340</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">0.2123588</td>
+<td style="text-align: right;">0.5828933</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">0.5213944</td>
+<td style="text-align: right;">0.6957759</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">-1.3540206</td>
+<td style="text-align: right;">0.0962433</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">0.6198643</td>
+<td style="text-align: right;">0.7284424</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">0.6594106</td>
+<td style="text-align: right;">0.7410097</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">-0.6197049</td>
+<td style="text-align: right;">0.2716089</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">0.6507517</td>
+<td style="text-align: right;">0.7382862</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">0.9440252</td>
+<td style="text-align: right;">0.8211716</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">-0.0993692</td>
+<td style="text-align: right;">0.4609717</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">0.7825548</td>
+<td style="text-align: right;">0.7779688</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">1.1390602</td>
+<td style="text-align: right;">0.8651946</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">0.2585421</td>
+<td style="text-align: right;">0.6005391</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">0.9061839</td>
+<td style="text-align: right;">0.8115952</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">1.2828112</td>
+<td style="text-align: right;">0.8920844</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">0.8800185</td>
+<td style="text-align: right;">0.8047762</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">1.4048938</td>
+<td style="text-align: right;">0.9114621</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb73"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb73-1"><a href="#cb73-1" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(dm24_mayor)</span></code></pre></div><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: right;">horizonte</th>
+<th style="text-align: left;">referente</th>
+<th style="text-align: right;">estadistico</th>
+<th style="text-align: right;">p_valor</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">-0.1312894</td>
+<td style="text-align: right;">0.5514987</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">-3.3892988</td>
+<td style="text-align: right;">0.9983660</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">0.2123588</td>
+<td style="text-align: right;">0.4171067</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">0.5213944</td>
+<td style="text-align: right;">0.3042241</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">-1.3540206</td>
+<td style="text-align: right;">0.9037567</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">0.6198643</td>
+<td style="text-align: right;">0.2715576</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">0.6594106</td>
+<td style="text-align: right;">0.2589903</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">-0.6197049</td>
+<td style="text-align: right;">0.7283911</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">0.6507517</td>
+<td style="text-align: right;">0.2617138</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">0.9440252</td>
+<td style="text-align: right;">0.1788284</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">-0.0993692</td>
+<td style="text-align: right;">0.5390283</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">0.7825548</td>
+<td style="text-align: right;">0.2220312</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">1.1390602</td>
+<td style="text-align: right;">0.1348054</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">0.2585421</td>
+<td style="text-align: right;">0.3994609</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">0.9061839</td>
+<td style="text-align: right;">0.1884048</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">1.2828112</td>
+<td style="text-align: right;">0.1079156</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">0.8800185</td>
+<td style="text-align: right;">0.1952238</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">1.4048938</td>
+<td style="text-align: right;">0.0885379</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p>Quitar 2024 reduce los errores casi a la mitad, pero no cambia la conclusión de fondo. El SARIMA sigue sin superar a SES ni al ingenuo, y sigue siendo el más impreciso con el horizonte. La parte que sí cambia es la evidencia débil a favor de ETS a h = 4.</p>
+<p>El deterioro del SARIMA no era principalmente culpa del brote. Anteriormente se sugerio que el mal desempeño a horizontes largos probablemente venía de 2024. Con estos datos eso queda desmentido en buena parte, pues a h = 6 el SARIMA baja de RMSE 16589 a 8511, pero sigue siendo el peor modelo dinámico: Naive tiene 5025 y ETS 6146. A h = 6 su MASE (1.65) sigue siendo peor que el de las medias estacionales (1.23) y desde h = 4 queda por detrás de ETS y de Naive en MASE, y desde h = 3 en RMSE.</p>
+<p>Los 19 objetivos restantes incluyen la subida de 2023 y el descenso de 2025, que son parte de la misma onda epidémica. Esto es compatible con que el problema sea estructural: una diferencia más un autorregresivo extrapola el impulso en los giros. Es una hipótesis, no un resultado. Se confirma graficando contra por modelo a h = 6.</p>
+<p>La cobertura confirma el mismo patrón, el SARIMA y ETS: entre 0.84 y 0.95 al 80 % y entre 0.95 y 1.00 al 95 %. Son calibrados o conservadores. El naive y medias estacionales siguen subcubriendo sin 2024 (el ingenuo baja a 0.26 al 80 % a h = 6; las medias estacionales se queda en 0.53 a 0.58). Es decir, su problema no es el brote sino que su incertidumbre está mal construida. Con n = 19, el margen de muestreo sube a unos ±0.18 al 80 % y ±0.10 al 95 %, y un origen pesa 0.053. Por eso 0.947 no se distingue de 0.80 de forma clara. De forma similar se concluye con Diebold-Mariano. En general, lo que cambió fue:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Aspecto</th>
+<th>Con 2024</th>
+<th>Sin 2024</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Nivel del error (RMSE h = 6, SARIMA)</td>
+<td>16589</td>
+<td>8511</td>
+</tr>
+<tr class="even">
+<td>Mejor RMSE a h = 1</td>
+<td>SARIMA (2055)</td>
+<td>Naive (1635); SARIMA 1 713, ETS 1 734</td>
+</tr>
+<tr class="odd">
+<td>Mejor MASE a h = 1 a 3</td>
+<td>SARIMA</td>
+<td>SARIMA, muy cerca de ETS</td>
+</tr>
+<tr class="even">
+<td>ETS mejor que SARIMA a h = 4</td>
+<td>p = 0.044</td>
+<td>p = 0.179</td>
+</tr>
+<tr class="odd">
+<td>SARIMA mejor que MediasEst a h = 2</td>
+<td>p = 0.024</td>
+<td>p = 0.096</td>
+</tr>
+<tr class="even">
+<td>Naive mejor que SARIMA a h = 6</td>
+<td>p = 0.139</td>
+<td>p = 0.0885 (marginal)</td>
+</tr>
+</tbody>
+</table>
+<p>Por tanto, al excluir 2024, no hay evidencia de que el SARIMA mejore a SES ni al naive a ningún horizonte, y su error crece más rápido con <span class="math inline">\(h\)</span>. Lo que cambia es el tamaño de los errores y la significancia marginal contra SES. Con <span class="math inline">\(n = 19\)</span>, con huecos en la secuencia de orígenes (por los meses de 2024 quitados) y con 18 pruebas, la potencia es baja y el estadístico de Diebold–Mariano es aproximado.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb74"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb74-1"><a href="#cb74-1" aria-hidden="true" tabindex="-1"></a>om_desl <span class="ot">&lt;-</span> <span class="fu">validacion_origen_movil</span>(serie, <span class="at">ventana =</span> <span class="st">&quot;deslizante&quot;</span>)</span>
+<span id="cb74-2"><a href="#cb74-2" aria-hidden="true" tabindex="-1"></a>dm_desl_menor <span class="ot">&lt;-</span> <span class="fu">dm_origen_movil</span>(om_desl, <span class="at">alternative =</span> <span class="st">&quot;less&quot;</span>) </span>
+<span id="cb74-3"><a href="#cb74-3" aria-hidden="true" tabindex="-1"></a>dm_desl_mayor <span class="ot">&lt;-</span> <span class="fu">dm_origen_movil</span>(om_desl, <span class="at">alternative =</span> <span class="st">&quot;greater&quot;</span>)</span>
+<span id="cb74-4"><a href="#cb74-4" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(dm_desl_menor)</span></code></pre></div><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: right;">horizonte</th>
+<th style="text-align: left;">referente</th>
+<th style="text-align: right;">estadistico</th>
+<th style="text-align: right;">p_valor</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">-0.2519741</td>
+<td style="text-align: right;">0.4013897</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">-3.8405872</td>
+<td style="text-align: right;">0.0002953</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">-0.7911558</td>
+<td style="text-align: right;">0.2175319</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">0.9472049</td>
+<td style="text-align: right;">0.8244489</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">-2.0456111</td>
+<td style="text-align: right;">0.0248249</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">0.4365514</td>
+<td style="text-align: right;">0.6672187</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">1.2618683</td>
+<td style="text-align: right;">0.8916404</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">-1.2624111</td>
+<td style="text-align: right;">0.1082633</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">0.9230043</td>
+<td style="text-align: right;">0.8183153</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">1.8507459</td>
+<td style="text-align: right;">0.9629623</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">-0.3727813</td>
+<td style="text-align: right;">0.3559661</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">1.0548553</td>
+<td style="text-align: right;">0.8500434</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">1.5874419</td>
+<td style="text-align: right;">0.9385510</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">0.3602875</td>
+<td style="text-align: right;">0.6394218</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">1.0754315</td>
+<td style="text-align: right;">0.8546225</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">1.3808276</td>
+<td style="text-align: right;">0.9112335</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">0.6987020</td>
+<td style="text-align: right;">0.7549401</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">1.0635798</td>
+<td style="text-align: right;">0.8519972</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb75"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb75-1"><a href="#cb75-1" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(dm_desl_mayor)</span></code></pre></div><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: right;">horizonte</th>
+<th style="text-align: left;">referente</th>
+<th style="text-align: right;">estadistico</th>
+<th style="text-align: right;">p_valor</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">-0.2519741</td>
+<td style="text-align: right;">0.5986103</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">-3.8405872</td>
+<td style="text-align: right;">0.9997047</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">-0.7911558</td>
+<td style="text-align: right;">0.7824681</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">0.9472049</td>
+<td style="text-align: right;">0.1755511</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">-2.0456111</td>
+<td style="text-align: right;">0.9751751</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">0.4365514</td>
+<td style="text-align: right;">0.3327813</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">1.2618683</td>
+<td style="text-align: right;">0.1083596</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">-1.2624111</td>
+<td style="text-align: right;">0.8917367</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">0.9230043</td>
+<td style="text-align: right;">0.1816847</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">1.8507459</td>
+<td style="text-align: right;">0.0370377</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">-0.3727813</td>
+<td style="text-align: right;">0.6440339</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">1.0548553</td>
+<td style="text-align: right;">0.1499566</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">1.5874419</td>
+<td style="text-align: right;">0.0614490</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">0.3602875</td>
+<td style="text-align: right;">0.3605782</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">1.0754315</td>
+<td style="text-align: right;">0.1453775</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">ETS</td>
+<td style="text-align: right;">1.3808276</td>
+<td style="text-align: right;">0.0887665</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">MediasEst</td>
+<td style="text-align: right;">0.6987020</td>
+<td style="text-align: right;">0.2450599</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">1.0635798</td>
+<td style="text-align: right;">0.1480028</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p>Con la ventana deslizante se concluye lo mismo, los valores p quedan casi idénticos a los de la configuración base. Esto muestra que el resultado no depende de cómo crece la ventana de entrenamiento.</p>
+<p>En cuanto a Diebold–Mariano con ventana deslizante, SARIMA es mejor que las medias estacionales, gana a h = 1 (p = 0.0003) y a h = 2 (p = 0.025). Desde h = 3 no hay diferencia. SARIMA nunca es mejor que el referente ingenuo ni tampoco al suavizamiento exponencial, el l menor valor-p es 0.218 (ingenuo a h = 1). El suavizamiento exponencial es mejor que SARIMA, pues valor p = 0.037 a h = 4, y 0.061 y 0.089 a h = 5 y h = 6. Y, no hay evidencia de que el ingenuo sea mejor que SARIMA valor p entre 0.145 y 0.182 en todos los horizontes.</p>
+<p><strong>Resumen de sensibilidad del resultado clave</strong></p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Resultado</th>
+<th>Base</th>
+<th>Sin 2024</th>
+<th>Deslizante</th>
+<th>¿Robusto?</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>SARIMA mejor que MediasEst, h = 1</td>
+<td>0.0003</td>
+<td>0.0016</td>
+<td>0.0003</td>
+<td>Sí</td>
+</tr>
+<tr class="even">
+<td>SARIMA mejor que Medias estacionales, h = 2</td>
+<td>0.024</td>
+<td>0.096</td>
+<td>0.025</td>
+<td>Depende de 2024</td>
+</tr>
+<tr class="odd">
+<td>SARIMA mejor que SES o ingenuo, cualquier h</td>
+<td>≥ 0.237</td>
+<td>≥ 0.417</td>
+<td>≥ 0.218</td>
+<td>Nunca se sostiene</td>
+</tr>
+<tr class="even">
+<td>SES mejor que SARIMA, h = 4</td>
+<td>0.044</td>
+<td>0.179</td>
+<td>0.037</td>
+<td>Depende de 2024</td>
+</tr>
+<tr class="odd">
+<td>Ingenuo mejor que SARIMA, h = 6</td>
+<td>0.139</td>
+<td>0.089</td>
+<td>0.148</td>
+<td>No concluyente</td>
+</tr>
+</tbody>
+</table>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb76"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb76-1"><a href="#cb76-1" aria-hidden="true" tabindex="-1"></a>tab_sens <span class="ot">&lt;-</span> dplyr<span class="sc">::</span><span class="fu">bind_rows</span>(</span>
+<span id="cb76-2"><a href="#cb76-2" aria-hidden="true" tabindex="-1"></a>  om<span class="sc">$</span>metricas       <span class="sc">|&gt;</span> dplyr<span class="sc">::</span><span class="fu">mutate</span>(<span class="at">config =</span> <span class="st">&quot;Base (K = 31, creciente)&quot;</span>),</span>
+<span id="cb76-3"><a href="#cb76-3" aria-hidden="true" tabindex="-1"></a>  om_sin24<span class="sc">$</span>metricas <span class="sc">|&gt;</span> dplyr<span class="sc">::</span><span class="fu">mutate</span>(<span class="at">config =</span> <span class="st">&quot;Sin objetivos de 2024&quot;</span>),</span>
+<span id="cb76-4"><a href="#cb76-4" aria-hidden="true" tabindex="-1"></a>  om_desl<span class="sc">$</span>metricas  <span class="sc">|&gt;</span> dplyr<span class="sc">::</span><span class="fu">mutate</span>(<span class="at">config =</span> <span class="st">&quot;Ventana deslizante&quot;</span>)</span>
+<span id="cb76-5"><a href="#cb76-5" aria-hidden="true" tabindex="-1"></a>) <span class="sc">|&gt;</span></span>
+<span id="cb76-6"><a href="#cb76-6" aria-hidden="true" tabindex="-1"></a>  dplyr<span class="sc">::</span><span class="fu">filter</span>(horizonte <span class="sc">%in%</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">4</span>, <span class="dv">6</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb76-7"><a href="#cb76-7" aria-hidden="true" tabindex="-1"></a>  dplyr<span class="sc">::</span><span class="fu">select</span>(config, horizonte, modelo, MASE) <span class="sc">|&gt;</span></span>
+<span id="cb76-8"><a href="#cb76-8" aria-hidden="true" tabindex="-1"></a>  tidyr<span class="sc">::</span><span class="fu">pivot_wider</span>(<span class="at">names_from =</span> modelo, <span class="at">values_from =</span> MASE)</span>
+<span id="cb76-9"><a href="#cb76-9" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(tab_sens, <span class="at">caption =</span> <span class="st">&quot;Tabla resumen validación&quot;</span>)</span></code></pre></div><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<caption>Tabla resumen validación</caption>
+<colgroup>
+<col style="width: 33%">
+<col style="width: 13%">
+<col style="width: 13%">
+<col style="width: 13%">
+<col style="width: 13%">
+<col style="width: 13%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">config</th>
+<th style="text-align: right;">horizonte</th>
+<th style="text-align: right;">ETS</th>
+<th style="text-align: right;">MediasEst</th>
+<th style="text-align: right;">Naive</th>
+<th style="text-align: right;">SARIMA</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Base (K = 31, creciente)</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0.4098790</td>
+<td style="text-align: right;">2.556715</td>
+<td style="text-align: right;">0.4976106</td>
+<td style="text-align: right;">0.4028839</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Base (K = 31, creciente)</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">1.6801555</td>
+<td style="text-align: right;">2.685298</td>
+<td style="text-align: right;">1.6336096</td>
+<td style="text-align: right;">2.0387422</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Base (K = 31, creciente)</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">2.6361330</td>
+<td style="text-align: right;">2.718678</td>
+<td style="text-align: right;">2.2686374</td>
+<td style="text-align: right;">3.3101284</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Sin objetivos de 2024</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0.3375713</td>
+<td style="text-align: right;">1.405624</td>
+<td style="text-align: right;">0.3480010</td>
+<td style="text-align: right;">0.3204429</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Sin objetivos de 2024</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">0.7638220</td>
+<td style="text-align: right;">1.331617</td>
+<td style="text-align: right;">0.8354371</td>
+<td style="text-align: right;">0.8660731</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Sin objetivos de 2024</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">1.1875958</td>
+<td style="text-align: right;">1.225229</td>
+<td style="text-align: right;">1.2685633</td>
+<td style="text-align: right;">1.6464913</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Ventana deslizante</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0.3977264</td>
+<td style="text-align: right;">2.451661</td>
+<td style="text-align: right;">0.4784550</td>
+<td style="text-align: right;">0.3905638</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Ventana deslizante</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">1.5973138</td>
+<td style="text-align: right;">2.600692</td>
+<td style="text-align: right;">1.5764339</td>
+<td style="text-align: right;">1.9362011</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Ventana deslizante</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">2.4955423</td>
+<td style="text-align: right;">2.638441</td>
+<td style="text-align: right;">2.1982171</td>
+<td style="text-align: right;">3.1428780</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p>Se evaluó la robustez del resultado en dos dimensiones: la longitud de la ventana de entrenamiento (creciente contra deslizante de 96 meses) y los subperiodos de la muestra (con y sin los objetivos de 2024). El orden de los modelos es estable. A un mes el SARIMA tiene el menor MASE en las tres configuraciones (entre 0.32 y 0.40), pero su margen sobre SES no supera 0.02, y a cuatro y seis meses queda por detrás de SES y del ingenuo en todas ellas (a seis meses, 1.65 a 3.31 frente a 1.19 a 2.50 de SES). La ventana deslizante reduce el error de todos los modelos en menos de 0.2 sin alterar el orden. Excluir 2024 lo reduce a la mitad o menos, pero conserva la ausencia de ventaja distinguible del SARIMA en Diebold–Mariano (p ≥ 0.22 frente a SES y al ingenuo en las tres configuraciones). Solo dos resultados dependen de ese brote: la ventaja marginal de SES a cuatro meses (p = 0.044 en la base y 0.18 sin 2024) y la superioridad del SARIMA sobre las medias estacionales a dos meses (p = 0.024 y 0.096). Al quitar 2024 quedan 19 orígenes por horizonte, con huecos en la secuencia, por lo que la potencia es menor y el ajuste de Diebold–Mariano por horizonte es aproximado.</p>
 </section>
 </section>
 <section id="referencias-bibliográficas" class="level2 unnumbered">

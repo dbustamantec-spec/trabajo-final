@@ -515,7 +515,6 @@ Ambas pruebas coinciden en que la media de $W_t$ no difiere estadísticamente de
 
 Como ya se vió en el paso anterior, para esta serie de tiempo no se debe incluir la constante o intercepto. Esta decisión se trae hasta los criterios de información en `incluir_constante = FALSE`.
 
-
 ```{r}
 candidatos <- list(c(0,1,0,1), c(0,1,1,0), c(0,1,1,1),
   c(1,0,0,1), c(1,0,1,0), c(1,0,1,1),
@@ -594,6 +593,7 @@ supuestos_p2 <- validar_sarima(z=serie_trans, orden = c(1,1,0), estacional = c(2
 ```{r}
 supuestos_p2$ljung_box
 ```
+
 ```{r}
 supuestos_p2$graf_acf
 ```
@@ -601,9 +601,11 @@ supuestos_p2$graf_acf
 ```{r}
 supuestos_p2$coeficientes
 ```
+
 ```{r}
 supuestos_p2$normalidad
 ```
+
 ```{r}
 supuestos_p2$graf_qq
 ```
@@ -614,21 +616,150 @@ supuestos_p2$sobreajuste
 
 Al incorporar sar2 todos sus coeficientes (ar1, sar1 y sar2) son estadísticamente significativos y estables lejos del círculo unitario, se mantienen la normalidad y la ausencia de autocorrelación en Ljung-Box, y en su tabla de sobreajuste ninguna extensión válida supera el umbral crítico (ar2 con $t = 1,03$, ma1 con $t = 0,92$ y sar3 con $t = 1,50$, mientras que sma1 = 0,9742 se invalida por perder invertibilidad):
 
-$\text{SARIMA}(1,1,0)(2,0,0)_{12}$ es el modelo definitivo. 
+$\text{SARIMA}(1,1,0)(2,0,0)_{12}$ es el modelo definitivo.
+
+## Validación
+
+El SARIMA no mejora de forma distinguible a los referentes de suavizamiento exponencial ni al ingenuo en ningún horizonte de uno a seis meses. Solo tiene el menor MASE a un mes (0.403 frente a 0.410 de SES y 0.498 del ingenuo), diferencia que la prueba de Diebold-Mariano no distingue del ruido muestral (p = 0.43 y 0.24), y supera a las medias estacionales a uno y dos meses. Desde tres meses su error crece más rápido que el de los referentes, hasta un MASE de 3.31 a seis meses frente a 2.27 del ingenuo. Sus intervalos al 80 y 95 % cubren entre 0.81 y 0.94 y entre 0.97 y 1.00, es decir, son calibrados o conservadores, mientras que los del ingenuo subcubren (entre 0.16 y 0.48 al 80 %). El resultado se sostiene con ventana deslizante y al excluir los objetivos de 2024.
 
 ### Origen móvil
 
+Se usa $K = 31$ orígenes (lo que deja una ventana inicial de entrenamiento de $T_{\text{train}} = 96$ meses). En primer lugar $T_{\text{train}} = 96$ meses equivale exactamente a 8 añoscompletos (enero de 2015 a diciembre de 2022), de modo que los 12 meses del año tienen exactamente la misma representación (8 observaciones por mes) al estimar los parámetros iniciales y el escalador $q_{\text{naive}}$ del MASE. La ventana inicial (2015–2022) ya incorpora dos ondas epidémicas previas (2016 y 2020), mientras que los 31 orígenes móviles (desde diciembre de 2022 hasta junio de 2025, evaluando pronósticos entre enero de 2023 y diciembre de 2025) cubren tanto periodos endémicos como el brote epidémico de 2024 y su descenso posterior en 2025. Al detener el último origen en junio de 2025 ($t = 126$), todos los horizontes ($h = 1, 2, \dots, 6$) se evalúan exactamente sobre los mismos $K = 31$ orígenes, evitando que los horizontes largos pierdan observaciones al final de la serie.
+
 ```{r}
-om <- validacion_origen_movil(serie = serie)
+om <- validacion_origen_movil(serie, orden = c(1,1,0), estacional = c(2,0,0))
 ```
 
 ```{r}
-om$metricas
+om$tabla_mase
+om$tabla_rmse
+om$grafico_curva
+```
+
+A partir de las dos tablas y grafico anteriores se puede observar que el SARIMA no parece ser la mejor opción en horizontes mayores o iguales a 2. En primer lugar, el error de las medias estacionales no crece a medida que aumenta el horizonte, cosa que sí pasa con los demás modelos, el MASE de Naive pasa de 0.50 a 2.27, el de ETS de 0.41 a 2.64 y el del SARIMA de 0.40 a 3.31, pero el SARIMA es el que más se degrada, con un error ocho veces mayor a h = 6 que a h = 1.
+
+Cuando $h=1$ el SARIMA es el mejor modelo (MASE de 0.403 y RMSE de 2055), luego (no muy alejado) está el suavizamiento exponencial (MASE de 0.41 y RMSE de 2107). Cuando $h=2$, el suavizamiento exponencial es el mejor en MASE (0.777) y en RMSE (4016). Con $h=3$, el modelo con menor MASE es el suvizamiento exponencial (1.216), pero el que tiene menor RMSE es el ingenuo (5698). A partir de $h=4$, tanto para el MASE como para el RMSE el modelo con valores más pequeños es el referente ingenuo.
+
+El gráfico de medias estacionales es plano porque la serie casi no tiene estacionalidad anual estable, su RMSE es casi constante (alrededor de 11 400). Ya se vió anteriormente que dominan ciclos epidémicos de varios años, no un patrón anual repetido. Funciona como un piso de referencia, no como un competidor serio.
+
+Un MASE mayor a 1 significa que el error supera esa variación típica. Eso ocurre desde $h = 3$ en casi todos los modelos. Parte del nivel alto viene de que el entrenamiento nunca vio un brote como el de 2024, así que la escala es pequeña frente al error de prueba.
+
+Con $h = 6$ el SARIMA pierde incluso contra las medias estacionales,su MASE es 3.31 contra 2.72, y su RMSE 16589 contra 11386. Que un modelo dinámico quede por debajo de un referente plano es una señal de alerta. Una posible explicación es el brote de 2024. Un modelo con una diferencia y componente autorregresivo extrapola el impulso de la subida y sobrepasa el pico.
+
+### Cobertura
+
+```{r}
+om$tablas_cobertura$nivel_80
+om$tablas_cobertura$nivel_95
+```
+
+Los intervalos del SARIMA y de ETS cubren entre el 81 y el 94 % al nivel nominal del 80 % y entre el 97 y el 100 % al del 95 %, es decir, son calibrados o conservadores en los seis horizontes; con 31 orígenes, el margen de muestreo es de ±0.14 y ±0.08, por lo que las diferencias menores a un origen (0.03) no son evidencia. Los intervalos de Naive van de forma progresiva (de 0.48 a 0.16 al 80 %), y los de las medias estacionales no superan 0.55, de modo que su incertidumbre declarada no es utilizable.
+
+### Diebold-Mariano
+
+```{r}
+dm <- dm_origen_movil(om)
+kable(dm)
 ```
 
 ```{r}
-om$pronos
+dm1 <- dm_origen_movil(om, alternative = "greater")
+kable(dm1)
 ```
 
+La prueba de Diebold- Mariano, corregida por horizonte y con pérdida cuadrática, indica que el SARIMA supera a las medias estacionales a uno y dos meses (valor p = 0.0003 y 0.024), pero no se distingue ni del suavizamiento exponencial ni del ingenuo en ningún horizonte. En la alternativa contraria,el suavizamiento exponencial resulta mejor que el SARIMA a cuatro meses (valor-p = 0.044), con evidencia marginal a cinco y seis (valor-p = 0.066 y 0.089), esta diferencia no se sostiene al corregir por las 18 comparaciones realizadas. Con 31 orígenes traslapados la potencia es baja, de modo que no rechazar no es evidencia de igualdad
+
+### Sensibilidad
+
+```{r}
+anio <- function(f) as.integer(format(as.Date(f), "%Y"))
+
+om_sin24 <- om
+om_sin24$errores <- om$errores |> dplyr::filter(anio(fecha) != 2024)
+
+# Métricas
+om_sin24$metricas <- om_sin24$errores |>
+  dplyr::group_by(horizonte, modelo) |>
+  dplyr::summarise(RMSE = sqrt(mean(e^2)), MASE = mean(e_esc),
+                   n = dplyr::n(), .groups = "drop")
+
+# Cobertura
+om_sin24$cobertura <- om_sin24$errores |>
+  dplyr::group_by(horizonte, modelo) |>
+  dplyr::summarise(cob80 = mean(dentro80), cob95 = mean(dentro95),
+                   n = dplyr::n(), .groups = "drop")
+
+# Diebold-Mariano en ambas direcciones
+dm24_menor  <- dm_origen_movil(om_sin24, alternative = "less")
+dm24_mayor  <- dm_origen_movil(om_sin24, alternative = "greater")
+```
+
+```{r}
+kable(om_sin24$metricas)
+```
+
+```{r}
+kable(om_sin24$cobertura) 
+```
+
+```{r}
+kable(dm24_menor)
+kable(dm24_mayor)
+```
+
+Quitar 2024 reduce los errores casi a la mitad, pero no cambia la conclusión de fondo. El SARIMA sigue sin superar a SES ni al ingenuo, y sigue siendo el más impreciso con el horizonte. La parte que sí cambia es la evidencia débil a favor de ETS a h = 4.
+
+El deterioro del SARIMA no era principalmente culpa del brote. Anteriormente se sugerio que el mal desempeño a horizontes largos probablemente venía de 2024. Con estos datos eso queda desmentido en buena parte, pues a h = 6 el SARIMA baja de RMSE 16589 a 8511, pero sigue siendo el peor modelo dinámico: Naive tiene 5025 y ETS 6146. A h = 6 su MASE (1.65) sigue siendo peor que el de las medias estacionales (1.23) y desde h = 4 queda por detrás de ETS y de Naive en MASE, y desde h = 3 en RMSE.
+
+Los 19 objetivos restantes incluyen la subida de 2023 y el descenso de 2025, que son parte de la misma onda epidémica. Esto es compatible con que el problema sea estructural: una diferencia más un autorregresivo extrapola el impulso en los giros. Es una hipótesis, no un resultado. Se confirma graficando contra por modelo a h = 6.
+
+La cobertura confirma el mismo patrón, el SARIMA y ETS: entre 0.84 y 0.95 al 80 % y entre 0.95 y 1.00 al 95 %. Son calibrados o conservadores. El naive y medias estacionales siguen subcubriendo sin 2024 (el ingenuo baja a 0.26 al 80 % a h = 6; las medias estacionales se queda en 0.53 a 0.58). Es decir, su problema no es el brote sino que su incertidumbre está mal construida. Con n = 19, el margen de muestreo sube a unos ±0.18 al 80 % y ±0.10 al 95 %, y un origen pesa 0.053. Por eso 0.947 no se distingue de 0.80 de forma clara. De forma similar se concluye con Diebold-Mariano. En general, lo que cambió fue:
+
+| Aspecto | Con 2024 | Sin 2024 |
+|------------------------|------------------------|------------------------|
+| Nivel del error (RMSE h = 6, SARIMA) | 16589 | 8511 |
+| Mejor RMSE a h = 1 | SARIMA (2055) | Naive (1635); SARIMA 1 713, ETS 1 734 |
+| Mejor MASE a h = 1 a 3 | SARIMA | SARIMA, muy cerca de ETS |
+| ETS mejor que SARIMA a h = 4 | p = 0.044 | p = 0.179 |
+| SARIMA mejor que MediasEst a h = 2 | p = 0.024 | p = 0.096 |
+| Naive mejor que SARIMA a h = 6 | p = 0.139 | p = 0.0885 (marginal) |
+
+Por tanto, al excluir 2024, no hay evidencia de que el SARIMA mejore a SES ni al naive a ningún horizonte, y su error crece más rápido con $h$. Lo que cambia es el tamaño de los errores y la significancia marginal contra SES. Con $n = 19$, con huecos en la secuencia de orígenes (por los meses de 2024 quitados) y con 18 pruebas, la potencia es baja y el estadístico de Diebold–Mariano es aproximado.
+
+```{r}
+om_desl <- validacion_origen_movil(serie, ventana = "deslizante")
+dm_desl_menor <- dm_origen_movil(om_desl, alternative = "less") 
+dm_desl_mayor <- dm_origen_movil(om_desl, alternative = "greater")
+kable(dm_desl_menor)
+kable(dm_desl_mayor)
+```
+
+Con la ventana deslizante se concluye lo mismo, los valores p quedan casi idénticos a los de la configuración base. Esto muestra que el resultado no depende de cómo crece la ventana de entrenamiento.
+
+En cuanto a Diebold–Mariano con ventana deslizante, SARIMA es mejor que las medias estacionales, gana a h = 1 (p = 0.0003) y a h = 2 (p = 0.025). Desde h = 3 no hay diferencia. SARIMA nunca es mejor que el referente ingenuo ni tampoco al suavizamiento exponencial, el l menor valor-p es 0.218 (ingenuo a h = 1). El suavizamiento exponencial es mejor que SARIMA, pues valor p = 0.037 a h = 4, y 0.061 y 0.089 a h = 5 y h = 6. Y, no hay evidencia de que el ingenuo sea mejor que SARIMA valor p entre 0.145 y 0.182 en todos los horizontes.
+
+**Resumen de sensibilidad del resultado clave**
+
+| Resultado | Base | Sin 2024 | Deslizante | ¿Robusto? |
+|---------------|---------------|---------------|---------------|---------------|
+| SARIMA mejor que MediasEst, h = 1 | 0.0003 | 0.0016 | 0.0003 | Sí |
+| SARIMA mejor que Medias estacionales, h = 2 | 0.024 | 0.096 | 0.025 | Depende de 2024 |
+| SARIMA mejor que SES o ingenuo, cualquier h | ≥ 0.237 | ≥ 0.417 | ≥ 0.218 | Nunca se sostiene |
+| SES mejor que SARIMA, h = 4 | 0.044 | 0.179 | 0.037 | Depende de 2024 |
+| Ingenuo mejor que SARIMA, h = 6 | 0.139 | 0.089 | 0.148 | No concluyente |
+
+```{r}
+tab_sens <- dplyr::bind_rows(
+  om$metricas       |> dplyr::mutate(config = "Base (K = 31, creciente)"),
+  om_sin24$metricas |> dplyr::mutate(config = "Sin objetivos de 2024"),
+  om_desl$metricas  |> dplyr::mutate(config = "Ventana deslizante")
+) |>
+  dplyr::filter(horizonte %in% c(1, 4, 6)) |>
+  dplyr::select(config, horizonte, modelo, MASE) |>
+  tidyr::pivot_wider(names_from = modelo, values_from = MASE)
+kable(tab_sens, caption = "Tabla resumen validación")
+```
+
+Se evaluó la robustez del resultado en dos dimensiones: la longitud de la ventana de entrenamiento (creciente contra deslizante de 96 meses) y los subperiodos de la muestra (con y sin los objetivos de 2024). El orden de los modelos es estable. A un mes el SARIMA tiene el menor MASE en las tres configuraciones (entre 0.32 y 0.40), pero su margen sobre SES no supera 0.02, y a cuatro y seis meses queda por detrás de SES y del ingenuo en todas ellas (a seis meses, 1.65 a 3.31 frente a 1.19 a 2.50 de SES). La ventana deslizante reduce el error de todos los modelos en menos de 0.2 sin alterar el orden. Excluir 2024 lo reduce a la mitad o menos, pero conserva la ausencia de ventaja distinguible del SARIMA en Diebold–Mariano (p ≥ 0.22 frente a SES y al ingenuo en las tres configuraciones). Solo dos resultados dependen de ese brote: la ventaja marginal de SES a cuatro meses (p = 0.044 en la base y 0.18 sin 2024) y la superioridad del SARIMA sobre las medias estacionales a dos meses (p = 0.024 y 0.096). Al quitar 2024 quedan 19 orígenes por horizonte, con huecos en la secuencia, por lo que la potencia es menor y el ajuste de Diebold–Mariano por horizonte es aproximado.
 
 ## Referencias bibliográficas
