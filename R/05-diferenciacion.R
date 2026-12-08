@@ -8,7 +8,7 @@ diferenciar <- function(z, d = 0, D = 0, s = frequency(z)) {
   w
 }
 
-bc_dif <- function(z, s = frequency(z), lag_max = 3 * s) {
+bc_dif <- function(z, s = frequency(z), lag_max = 3 * s + 1) {
   z <- if (is.ts(z) && frequency(z) == s) z else ts(as.numeric(z), frequency = s)
   if (s < 2) stop("La serie no tiene período estacional (s debe ser >= 2).")
   if (length(z) <= 2 * s + 1) stop("Serie demasiado corta para este análisis.")

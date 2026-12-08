@@ -113,7 +113,7 @@ Para garantizar la consistencia matemática a lo largo del documento, la Tabla 1
 #### Tabla 1: Notación matemática formal y su localización de introducción en el documento
 
 | Símbolo | Significado Matemático | Sección de Introducción |
-|:-----------------------|:-----------------------|:-----------------------|
+|:---|:---|:---|
 | $Y_t$ | Serie temporal observada de casos confirmados mensuales de dengue en Colombia en el mes $t$ | Sección 3.1 |
 | $\lambda$ | Parámetro de forma de la transformación de estabilización de varianza de Box-Cox | Sección 3.4 |
 | $Y_t^{(\lambda)}$ | Serie transformada mediante la función de Box-Cox | Sección 3.4 |
@@ -300,8 +300,13 @@ En primer lugar, se procede a graficar la serie, su ACF y PACF, con el fin de id
 ```{r}
 ruta_datos <- here("datos", "procesados", "serie_dengue_2015_2025.csv") 
 datos <- read.csv(ruta_datos)
-serie <- ts(datos$casos_confirmados, start = c(2015, 1),
-            frequency = 12)
+serie <- ts(datos$casos_confirmados, start = c(2015, 1), frequency = 12)
+
+K <- 31; h_max <- 6
+n_inicio <- n_inicio_origen_movil(length(serie), K, h_max)   # 96
+serie_ent <- ts(as.numeric(serie)[seq_len(n_inicio)],
+                start = start(serie), frequency = 12)
+stopifnot(length(serie_ent) == 96)
 ```
 
 ```{r, fig.width=6, fig.height=6}
@@ -319,27 +324,23 @@ En la ACF y PACF no hay picos aislados en los rezagos múltiplos de 12. Por lo q
 En primer lugar, es necesario verificar si es necesario aplicar algún tipo de transformación a la varianza.
 
 ```{r}
-transformacion <- bc_trans(z = serie)
+transformacion <- bc_trans(z = serie_ent)
+transformacion$lambda; transformacion$ic; transformacion$G0
+
+lambda_ent <- if (transformacion$G0 <= qchisq(0.95, 1)) 0 else transformacion$lambda
+serie_trans <- if (lambda_ent == 0) log(serie_ent) else (serie_ent^lambda_ent - 1) / lambda_ent
 ```
 
 ```{r, fig.width=6, fig.height=6}
 transformacion$grafico
 ```
 
-La estimación de $\lambda$ y su respectivo intervalo de confianza son respectivamente:
-
-```{r, fig.width=6, fig.height=7}
-transformacion$lambda
-transformacion$G0
-transformacion$ic
-```
-
-Con $\hat{\lambda}=0.1$ y un intervalo de confianza al 95% de $(-0.03, 0.23)$, se tiene que el $0$ está incluido, por lo que es necesario aplicar una transformación para estabilizar la varianza, y la más adecuada, de acuerdo a Box-Cox, es una logaritmica. Esta idea se refuerza con $G_0$, el cual presento un valor de $2.37 \leq \chi^2_{0.95,1}= 3.841$, por lo que no se rechaza la hipótesis nula $H_0:\lambda=0$ frente a $H_1:\lambda \ne 0$, y se concluye de igual forma acerca de la transformación logaritmica.
+Con $\hat{\lambda}=0.03$ y un intervalo de confianza al 95% de $(-0.1203, 0.1901)$, se tiene que el $0$ está incluido, por lo que es necesario aplicar una transformación para estabilizar la varianza, y la más adecuada, de acuerdo a Box-Cox, es una logaritmica. Esta idea se refuerza con $G_0$, el cual presento un valor de $0.1923 \leq \chi^2_{0.95,1}= 3.841$, por lo que no se rechaza la hipótesis nula $H_0:\lambda=0$ frente a $H_1:\lambda \ne 0$, y se concluye de igual forma acerca de la transformación logaritmica.
 
 Se aplica logaritmo a la serie:
 
 ```{r}
-serie_trans <- log(serie)
+serie_trans <- log(serie_ent)
 ```
 
 ```{r}
@@ -352,19 +353,7 @@ La descomposición STL confirma que la serie transformada es no estacionaria en 
 
 ### Diferenciación
 
-Para determinar el número de diferencias ordinarias y estacionales ($d$ y $D$), se dibujan las 4 ACFs de $\log(Z_t)$, $\nabla\log(Z_t)$ $\nabla_s\log(Z_t)$ y $\nabla\nabla_s\log{Z_t}$, donde $Z_t$ representa la serie original:
-
-```{r}
-diferenciaciones <- bc_dif(z = serie_trans)
-```
-
-```{r, fig.width=6, fig.height=7}
-diferenciaciones$grafico
-```
-
-En la serie original ($Z$) se muestra un decaimiento lento desde $r_1 \approx 0,94$ a lo largo de los primeros rezagos, señal clara de no estacionariedad en el reloj regular ($d \ge 1$). Luego de aplicar una diferencia ordinaria ($\nabla Z$) la ACF cae inmediatamente y se corta en los primeros rezagos (solo sobresale ligeramente $r_1 \approx 0,28$). En el reloj estacional (barras rojas en $12, 24, 36$), no hay decaimiento lento ni persistencia: $r_{12} \approx -0,20$ y $r_{24} \approx -0,24$ rozan apenas la banda de significancia y $r_{36} \approx 0$. No hay evidencia de raíz unitaria estacional que exija $D = 1$. Con solo la diferencia estacional ($\nabla_s Z$) sigue habiendo un decaimiento lento desde $r_1 \approx 0,90$, confirmando que falta la diferencia regular $d = 1$. Por último, con la diferencia ordinaria y estacional **(**$\nabla\nabla_s Z$) se ve una autocorrelación negativa alrededor del rezago $12$ ($r_{11} \approx -0,37$, $r_{12} \approx -0,28$ y varios rezagos negativos entre $10$ y $24$) y mantiene decaimiento en $1, 2, 3$. Esto es típico de aplicar una diferencia estacional $\nabla_{12}$ de más cuando el componente estacional es estacionario o determinístico.
-
-De forma adicional se agregan las pruebas ADF, PP y KPSS:
+Para determinar el número de diferencias ordinarias y estacionales ($d$ y $D$) se presentan las pruebas de Dickey Fuller, Phillips-Perron y KPSS de la serie solamente tranformada y se dibujan las 4 ACFs de $\log(Z_t)$, $\nabla\log(Z_t)$ $\nabla_s\log(Z_t)$ y $\nabla\nabla_s\log{Z_t}$, donde $Z_t$ representa la serie original:
 
 #### 1. Prueba Dickey-Fuller Aumentada (ADF)
 
@@ -421,16 +410,32 @@ Descompone la serie observada en una tendencia determinística, una caminata ale
 - **Criterio de decisión:** Prueba de cola derecha. Se rechaza $H_0$ (estacionariedad) si $\text{KPSS} > \text{valor crítico}$ (o si $\text{valor-}p < 0.05$).
 
 ```{r}
+diferenciaciones <- bc_dif(z = serie_trans)
+
 adf.test(serie_trans, alternative = "stationary")
 pp.test(serie_trans, alternative = "stationary", type = "Z(t_alpha)")
 kpss.test(serie_trans, null = "Level")
 ```
 
-Los tres resultados son consistentes en que la serie no es estacionaria.
+```{r}
+D_ent <- diferenciaciones$D_sugerido
+d_ent <- diferenciaciones$d_sugerido
+D_ent;d_ent
+```
+
+```{r, fig.width=6, fig.height=7}
+diferenciaciones$grafico
+```
+
+Tanto la prueba de Dickey-Fuller aumentada como la de Phillips-Perron apoyan la idea de que la serie no es estacionaria ($valor-p>0.05$). La prueba KPSS dice lo contrario y esto se refleja también en $D$ y $d$ sugeridos (ambos iguales a 0), pues las funciones con los que se construyen estos valores solo usa la prueba KPSS. Sin embargo, a partir de las ACFs se logra observar que hay un decaimiento lento desde $r_1 \approx 0,94$ a lo largo de los primeros rezagos, señal clara de no estacionariedad en el reloj regular ($d \ge 1$). Luego de aplicar una diferencia ordinaria ($\nabla Z$) la ACF cae inmediatamente y se corta en el primer rezago (solo sobresale ligeramente $r_1 \approx 0,28$). En el reloj estacional (barras rojas en $12, 24, 36$), se nota un gráfico prácticamente igual a la serie puramente transformada, con los rezagos estacionales significativos. No hay evidencia de raíz unitaria estacional que exija $D = 1$. Con solo la diferencia estacional ($\nabla_s Z$) sigue habiendo un decaimiento lento desde $r_1 \approx 0,90$, confirmando que falta la diferencia regular $d = 1$. Por último, con la diferencia ordinaria y estacional **(**$\nabla\nabla_s Z$) se ve una autocorrelación negativa alrededor del rezago $12$ ($r_{11} \approx -0,37$, $r_{12} \approx -0,28$ y varios rezagos negativos entre $10$ y $24$) y mantiene decaimiento en $1, 2, 3$. Esto es típico de aplicar una diferencia estacional $\nabla_{12}$ de más cuando el componente estacional es estacionario o determinístico.
+
+Con base en esto anterior lo más óptimo es aplicar una diferencia ordinaria y ninguna estacional.
 
 ```{r}
 serie_dif <- diff(serie_trans, differences = 1)
 ```
+
+Luego de aplicar las diferencias las pruebas ADF, PP y KPSS son:
 
 ```{r}
 adf.test(serie_dif, alternative = "stationary")
@@ -438,14 +443,11 @@ pp.test(serie_dif, alternative = "stationary", type = "Z(t_alpha)")
 kpss.test(serie_dif, null = "Level")
 ```
 
+Los tres resultados son consistentes en que la serie no es estacionaria.
+
 En conclusión, es suficiente con una diferencia ordinaria ($d = 1, D = 0$):
 
 Si se usan las funciones `nsdiffs` y `ndiffs` se obtienen las mismas conclusiones:
-
-```{r}
-diferenciaciones$d_sugerido
-diferenciaciones$D_sugerido
-```
 
 ### Órdenes
 
@@ -505,11 +507,13 @@ De esta manera los candidatos son:
 
 ```{r}
 constante(serie_dif)
+graficas_dif(serie = serie_dif, titulo = "Serie transformada y diferenciada (entrenamiento)")
+TSA::eacf(serie_dif)
 ```
 
-La media muestral de la serie diferenciada es $\overline{W} = 0.0044$. Dado que el factor de ajuste por autocorrelación hasta el rezago $h = s + 1 = 13$ dió positivo ($1 + 2\sum_{k=1}^{13} r_k = 2.0545$), se pudo calcular el error estándar de la media muestral, obteniendo $S_W = 0,0246$. El estadístico resultante es $t_{\text{muestral}} = \overline{W} / S_W = 0,180$, valor que es menor a $2$.
+La media muestral de la serie diferenciada es $\overline{W} = 0.05$. Dado que el factor de ajuste por autocorrelación hasta el rezago $h = s + 1 = 13$ dió positivo ($1 + 2\sum_{k=1}^{13} r_k = 1.89$), se pudo calcular el error estándar de la media muestral, obteniendo $S_W = 0,0246$. El estadístico resultante es $t_{\text{muestral}} = \overline{W} / S_W = 0.20$, valor que es menor a $2$.
 
-Al ajustar el modelo preliminar sobre $W_t$ incluyendo el intercepto por máxima verosimilitud, se obtuvo una estimación $\hat{\theta}_0 = 0,0039$ con un error estándar de $0.0532$, lo que arroja un estadístico $t = 0.073$, que también es menor a $2$.
+Al ajustar el modelo preliminar sobre $W_t$ incluyendo el intercepto por máxima verosimilitud, se obtuvo una estimación $\hat{\theta}_0 = 0.012$ con un error estándar de $0.63$, lo que arroja un estadístico $t = 0.195$, que también es menor a $2$.
 
 Ambas pruebas coinciden en que la media de $W_t$ no difiere estadísticamente de cero. En consecuencia, no se incluye la constante$\theta_0$ (`include.mean = FALSE`) y se continúa con el ajuste de los modelos candidatos sin término de deriva.
 
@@ -518,24 +522,31 @@ Ambas pruebas coinciden en que la media de $W_t$ no difiere estadísticamente de
 Como ya se vió en el paso anterior, para esta serie de tiempo no se debe incluir la constante o intercepto. Esta decisión se trae hasta los criterios de información en `incluir_constante = FALSE`.
 
 ```{r}
-candidatos <- list(c(0,1,0,1), c(0,1,1,0), c(0,1,1,1),
-  c(1,0,0,1), c(1,0,1,0), c(1,0,1,1),
-  c(1,1,0,1), c(1,1,1,0), c(1,1,1,1),
-  c(0,2,0,1), c(0,2,1,0), c(0,2,1,1),
-  c(1,2,0,1), c(1,2,1,0), c(1,2,1,1),
-  c(2,1,0,1), c(2,1,1,0), c(2,1,1,1))
+candidatos <- grid_candidatos()
+tab_cand   <- tabla_candidatos(w = serie_dif, d = 1, D = 0, candidatos = candidatos)
+comparar_candidatos(tab_cand)
 
-comparar_candidatos(w = serie_dif, candidatos = candidatos, incluir_constante = FALSE)
+sel <- elegir_modelo(tab_cand, z = serie_trans, d = 1, D = 0)
+sel$tabla[, c("p","q","P","Q","SBC","coef_max","raiz_min","pasa")]   
+sel$orden; sel$estacional
+```
+
+```{r}
+sel$orden
 
 ```
 
-De acuerdo a la tabla comparativa entre los modelos planteados, los dos modelos con valores más bajos en los criterios fueron $\text{SARIMA}(1,1,0)(1,0,1)_{12}$ y $\text{SARIMA}(1,1,1)(1,0,1)_{12}$, donde el primero supera por diferencias de aproximadamente 2 en AIC y BIC, sin embargo, en el SBC está por arriba por alrededor de 5 punto. Este es el mayor criterior considerado para elegir como modelo ganador a $\text{SARIMA}(1,1,0)(1,0,1)_{12}$.
+```{r}
+sel$estacional
+```
+
+De acuerdo a la tabla comparativa entre los modelos planteados, el modelo con valores más bajos en los criterios fue $\text{SARIMA}(2,1,1)(1,0,1)_{12}$, el cual supera al segundo con diferencias de 6 o más puntos en el AIC, BIC y SBC. Sin embargo este modelo tiene problemas de invertibilidad, pues uno de sus coeficientes está muy cerca de 1 (0.964), y por tanto, no es válida su elección. El modelo con criterios AIC, BIC y SBC más bajos que no tiene problemas de invertibilidad es $\text{SARIMA}(1,1,0)(1,0,1)_{12}$, con el máximo coeficiente estimado de 0.855. Por esta razón el modelo "ganador" es este último.
 
 ### Diagnósticos
 
 ```{r}
-supuestos <- validar_sarima(z=serie_trans, orden = c(1,1,0), estacional = c(1,0,1), 
-                            incluir_constante = FALSE)
+supuestos <- validar_sarima(z = serie_trans, orden = sel$orden,
+                            estacional = sel$estacional, incluir_constante = FALSE)
 ```
 
 ```{r}
@@ -552,73 +563,27 @@ Para todos los valores de $K$ no se rechaza $H_0$ en la prueba de Ljung-Box, por
 supuestos$coeficientes
 ```
 
-Todos los coeficientes superan el umbral $|t| > 2$, por lo que individualmente aportan información al ajuste.
-
-El parámetro autorregresivo vale $\hat{\phi}_1 = 0.5397$, ubicándose claramente dentro de la región de estacionariedad ($\vert{}\hat{\phi}_1\vert{} < 1$). Tanto el coeficiente autorregresivo estacional como el de media móvil están muy cercanos a 1 (0.981 y 0.887). El polinomio $(1 - 0,9891B^{12})$ está intentando emular un operador de diferencia estacional $\nabla_{12} = (1 - B^{12})$, lo que vuelve numéricamente inestable el modelo cuando se reestima en las ventanas de origen móvil. El parámetro de media móvil compromete la invertibilidad del proceso. Estos dos comportamientos introducen sobreparametrización en el rezago 12. Para corregir esta inestabilidad se pasa la estructura estacional $(1,0,1)_{12}$ por una más parsimoniosa, si se revisa de nuevo la tabla donde se comparan los modelos candidatos según los criterios establecidos el mejor modelo para resolver esta situación es $(1,1,0)(1,0,0)_{12}$. Así este último modelo se convierte en el nuevo ganador y se procede a evaluar sus respectivos supuestos:
+Todos los coeficientes superan el umbral $|t| > 2$, por lo que individualmente aportan información al ajuste. Como se vió anteriormente, ninguno de los coeficientes está cercano de 1, por lo que no parece haber problemas de invertibilidad.
 
 ```{r}
-supuestos_p <- validar_sarima(z=serie_trans, orden = c(1,1,0), estacional = c(1,0,0), 
-                            incluir_constante = FALSE)
+supuestos$normalidad
 ```
 
 ```{r}
-supuestos_p$ljung_box
+supuestos$graf_qq
 ```
+
+Con valor-p de 0.222 el test de Jarque-Bera acepta la hipótesis que hace referencia a normalidad en los residuos. Además, mediante el QQ-plot se observa como la gran mayoría de puntos están sobre la línea teórica (roja), aunque con algunos puntos que se desvian en las colas, lo cual es esperable por la cantidad de datos que se tienen.
 
 ```{r}
-supuestos_p$graf_acf
+supuestos$sobreajuste
 ```
 
-```{r}
-supuestos_p$coeficientes
-```
+Al incorporar un segundo rezago autorregresivo (`ar2` en $\text{SARIMA}(2,1,0)(1,0,1)_{12}$, con $\hat{\phi}_2 = 0.0911$ y $t = 0.88$) o añadir un término de media móvil regular (`ma1` en $\text{SARIMA}(1,1,1)(1,0,1)_{12}$, con $\hat{\theta}_1 = 0,1287$ y $t = 0.79$), los estadísticos permanecen muy por debajo del valor crítico de $1.96$. Esto demuestra que un único parámetro $\text{AR}(1)$ sobre la serie diferenciada captura adecuadamente la dependencia de corto plazo.
 
-```{r}
-supuestos_p$normalidad
-```
+Si se agrega un orden autorregresivo estacional (`sar2` en $\text{SARIMA}(1,1,0)(2,0,1)_{12}$, con $\hat{\Phi}_2 = -0.0125$ y $t = -0.06$) o uno de medias móviles estacionales (`sma2` en $\text{SARIMA}(1,1,0)(1,0,2)_{12}$, con $\hat{\Theta}_2 = 0.0150$ y $t = 0.08$), las estimaciones resultan prácticamente nulas. No queda estructura estacional remanente en el rezago 24 que justifique aumentar la complejidad del modelo.
 
-```{r}
-supuestos_p$graf_qq
-```
-
-```{r}
-supuestos_p$sobreajuste
-```
-
-Aunque cumple normalidad, Ljung-Box y ya no está presente el problema del modelo anterior, la tabla de sobreajuste muestra que, si bien ar2 ($t = 1,47$) y ma1 ($t = 1,30$) son no significativos y sma1 ($t = 3,95$) se descarta por remitir al modelo inestable $(1,0,1)_{12}$, el segundo rezago estacional sar2 ($\hat{\Phi}_2 = 0,1957$) arroja un estadístico $t = 2,13$ (mayor al umbral crítico de $1,96$). Esto indica que un único término $\text{SAR}(1)_{12}$ deja dependencia interanual remanente. Se procede a agregar una componente ar de más:
-
-```{r}
-supuestos_p2 <- validar_sarima(z=serie_trans, orden = c(1,1,0), estacional = c(2,0,0), 
-                            incluir_constante = FALSE)
-```
-
-```{r}
-supuestos_p2$ljung_box
-```
-
-```{r}
-supuestos_p2$graf_acf
-```
-
-```{r}
-supuestos_p2$coeficientes
-```
-
-```{r}
-supuestos_p2$normalidad
-```
-
-```{r}
-supuestos_p2$graf_qq
-```
-
-```{r}
-supuestos_p2$sobreajuste
-```
-
-Al incorporar sar2 todos sus coeficientes (ar1, sar1 y sar2) son estadísticamente significativos y estables lejos del círculo unitario, se mantienen la normalidad y la ausencia de autocorrelación en Ljung-Box, y en su tabla de sobreajuste ninguna extensión válida supera el umbral crítico (ar2 con $t = 1,03$, ma1 con $t = 0,92$ y sar3 con $t = 1,50$, mientras que sma1 = 0,9742 se invalida por perder invertibilidad):
-
-$\text{SARIMA}(1,1,0)(2,0,0)_{12}$ es el modelo definitivo.
+El modelo cumple con todos los supuestos, por lo que es válido seguir con él en los pasos de validación.
 
 ## Validación
 
@@ -628,37 +593,42 @@ El SARIMA no mejora de forma distinguible a los referentes de suavizamiento expo
 
 Para garantizar una comparación estrictamente fuera de muestra y sobre bases idénticas, se evaluaron cuatro métodos de pronóstico sobre los mismos $K = 31$ orígenes móviles y los mismos horizontes $h = 1, 2, \dots, 6$ meses, devolviendo en todos los casos las predicciones puntuales y los intervalos a la escala original de casos confirmados de dengue. La ventana inicial de entrenamiento se fijó en $T_{\text{train}} = 96$ meses (enero de 2015 a diciembre de 2022), longitud que abarca exactamente ocho años completos con igual representación de los doce meses calendario e incorpora dos ondas epidémicas previas (2016 y 2020). Desplazando el origen un mes a la vez desde diciembre de 2022 ($t = 96$) hasta junio de 2025 ($t = 126$ ), se cubrió el periodo de evaluación comprendido entre enero de 2023 y diciembre de 2025 —incluyendo el brote histórico de 2024 y su posterior descenso—, asegurando que los seis horizontes dispusieran exactamente de las mismas 31 observaciones fuera de muestra sin pérdida de datos al final de la serie.
 
-En cuanto a la especificación de los modelos competidores, el proceso $\text{SARIMA}(1,1,0)(2,0,0)_{12}$ sin constante se estimó por máxima verosimilitud sobre el logaritmo natural de la serie. De manera análoga, el modelo de suavizamiento exponencial (ETS) se ajustó sobre la escala logarítmica seleccionando automáticamente su estructura de error, tendencia y estacionalidad mediante el criterio $\text{AICc}$ dentro de cada corte de entrenamiento. Como referentes simples se incluyeron las medias estacionales, calculadas como el promedio histórico de cada mes calendario en la muestra de entrenamiento, y el referente ingenuo, que proyecta como pronóstico puntual el último valor observado en el origen de predicción.
+En cuanto a la especificación de los modelos competidores, el proceso $\text{SARIMA}(1,1,0)(1,0,1)_{12}$ sin constante se estimó por máxima verosimilitud sobre el logaritmo natural de la serie. De manera análoga, el modelo de suavizamiento exponencial (ETS) se ajustó sobre la escala logarítmica seleccionando automáticamente su estructura de error, tendencia y estacionalidad mediante el criterio $\text{AICc}$ dentro de cada corte de entrenamiento. Como referentes simples se incluyeron las medias estacionales, calculadas como el promedio histórico de cada mes calendario en la muestra de entrenamiento, y el referente ingenuo, que proyecta como pronóstico puntual el último valor observado en el origen de predicción.
 
-Con el propósito de evitar la filtración de información futura, en cada uno de los 31 cortes se reestimaron exclusivamente con los datos disponibles hasta el origen $T_i$ los parámetros del modelo SARIMA, la estructura y los parámetros del ETS, los promedios mensuales de las medias estacionales y el escalador $q_{\text{naive}}$ del denominador del MASE. En contraste, se mantuvieron fijos a lo largo de todos los cortes tanto la transformación logarítmica ( $\lambda = 0$) como los órdenes $(1,1,0)(2,0,0)_{12}$ del modelo SARIMA. La transformación logarítmica fue establecida previamente mediante el perfil de Box-Cox sobre la serie completa ( $\hat{\lambda} = 0,10$, con intervalo de confianza al $95\%$ de $[-0,03;\; 0,23]$ que contiene al cero).
+Con el propósito de evitar la filtración de información futura, en cada uno de los 31 cortes se reestimaron exclusivamente con los datos disponibles hasta el origen $T_i$ los parámetros del modelo SARIMA, la estructura y los parámetros del ETS, los promedios mensuales de las medias estacionales y el escalador $q_{\text{naive}}$ del denominador del MASE. En contraste, se mantuvieron fijos a lo largo de todos los cortes tanto la transformación logarítmica ( $\lambda = 0$) como los órdenes $(1,1,0)(1,0,1)_{12}$ del modelo SARIMA. La transformación logarítmica fue establecida previamente mediante el perfil de Box-Cox sobre la serie completa ( $\hat{\lambda} = 0.03$, con intervalo de confianza al $95\%$ de $(-0.12,0.19)$ que contiene al cero).
 
-En la sección de solución se compararon 18 estructuras candidatas sobre la serie completa diferenciada mediante los criterios AIC, BIC y SBC, seleccionando inicialmente $\text{SARIMA}(1,1,0)(1,0,1)_{12}$; sin embargo, al verificar sus supuestos y su estabilidad en las ventanas móviles, dicha especificación fue descartada por presentar una casi raíz unitaria estacional ($\hat{\Phi}_1 = 0,9891$ ) y cercanía a la frontera de no invertibilidad ( $\hat{\Theta}_1 = 0,8870$), transitando hacia $\text{SARIMA}(1,1,0)(1,0,0)_{12}$ y finalmente hacia $\text{SARIMA}(1,1,0)(2,0,0)_{12}$ tras detectarse significancia en el segundo rezago autorregresivo estacional ($\hat{\Phi}_2 = 0,1957;\; t = 2,13$). Dado que tanto el parámetro de transformación $\lambda$ como los órdenes definitivos del SARIMA se determinaron utilizando la serie completa ( $T = 132$, que incluye el periodo de prueba 2023–2025), las métricas de error reportadas para este modelo constituyen una estimación ligeramente optimista de su desempeño real en operación. No obstante, puesto que dicho sesgo favorece al SARIMA, su incapacidad para superar a los referentes simples no se debilita, sino que queda reforzada.
-
-Finalmente, la estrategia de validación se articuló en cuatro componentes complementarios para responder preguntas distintas sobre la credibilidad operativa del pronóstico. En primer lugar, la validación de origen móvil cuantificó la magnitud y evolución del error fuera de muestra por horizonte mediante el $\text{RMSE}(h)$ y el $\text{MASE}(h)$. En segundo lugar, la cobertura empírica evaluó si los intervalos de predicción al $80\%$ y al $95\%$ capturan la incidencia observada en la proporción nominal prometida, teniendo en cuenta el error de muestreo propio de $K = 31$ orígenes ( $\pm 0,14$ y $\pm 0,08$, respectivamente). En tercer lugar, la prueba de Diebold-Mariano bajo pérdida cuadrática y con corrección de autocovarianza hasta el rezago $h - 1$ determinó si las diferencias de precisión frente a modelos no anidados (ETS, medias estacionales e ingenuo) se distinguen del ruido muestral, reconociendo la potencia estadística moderada derivada de contar con 31 orígenes solapados y 18 contrastes simultáneos. En cuarto lugar, el análisis de sensibilidad examinó la estabilidad de estas conclusiones en dos dimensiones: el régimen de crecimiento de la ventana de entrenamiento (ventana creciente frente a ventana deslizante fija de 96 meses) y la influencia de observaciones epidémicas extremas mediante la exclusión de los meses objetivo correspondientes al brote de 2024 ($n = 19$ orígenes por horizonte).
+Finalmente, la estrategia de validación se articuló en cuatro componentes complementarios para responder preguntas distintas sobre la credibilidad operativa del pronóstico. En primer lugar, la validación de origen móvil cuantificó la magnitud y evolución del error fuera de muestra por horizonte mediante el $\text{RMSE}(h)$ y el $\text{MASE}(h)$. En segundo lugar, la cobertura empírica evaluó si los intervalos de predicción al $80\%$ y al $95\%$ capturan la incidencia observada en la proporción nominal prometida, teniendo en cuenta el error de muestreo propio de $K = 31$ orígenes. En tercer lugar, la prueba de Diebold-Mariano bajo pérdida absoluta y con corrección de autocovarianza hasta el rezago $h - 1$ determinó si las diferencias de precisión frente a modelos no anidados (SES, medias estacionales e ingenuo) se distinguen del ruido muestral, reconociendo la potencia estadística moderada derivada de contar con 31 orígenes solapados y 18 contrastes simultáneos. En cuarto lugar, el análisis de sensibilidad examinó la estabilidad de estas conclusiones en dos dimensiones: el régimen de crecimiento de la ventana de entrenamiento (ventana creciente frente a ventana deslizante fija de 96 meses) y la influencia de observaciones epidémicas extremas mediante la exclusión de los meses objetivo correspondientes al brote de 2024 ($n = 19$ orígenes por horizonte).
 
 ### Origen móvil
 
-Se usa $K = 31$ orígenes (lo que deja una ventana inicial de entrenamiento de $T_{\text{train}} = 96$ meses). En primer lugar $T_{\text{train}} = 96$ meses equivale exactamente a 8 añoscompletos (enero de 2015 a diciembre de 2022), de modo que los 12 meses del año tienen exactamente la misma representación (8 observaciones por mes) al estimar los parámetros iniciales y el escalador $q_{\text{naive}}$ del MASE. La ventana inicial (2015–2022) ya incorpora dos ondas epidémicas previas (2016 y 2020), mientras que los 31 orígenes móviles (desde diciembre de 2022 hasta junio de 2025, evaluando pronósticos entre enero de 2023 y diciembre de 2025) cubren tanto periodos endémicos como el brote epidémico de 2024 y su descenso posterior en 2025. Al detener el último origen en junio de 2025 ($t = 126$), todos los horizontes ($h = 1, 2, \dots, 6$) se evalúan exactamente sobre los mismos $K = 31$ orígenes, evitando que los horizontes largos pierdan observaciones al final de la serie.
+Se usa $K = 31$ orígenes (lo que deja una ventana inicial de entrenamiento de $T_{\text{train}} = 96$ meses). En primer lugar $T_{\text{train}} = 96$ meses equivale exactamente a 8 años completos (enero de 2015 a diciembre de 2022), de modo que los 12 meses del año tienen exactamente la misma representación (8 observaciones por mes) al estimar los parámetros iniciales y el escalador $q_{\text{naive}}$ del MASE. La ventana inicial (2015–2022) ya incorpora dos ondas epidémicas previas (2016 y 2020), mientras que los 31 orígenes móviles (desde diciembre de 2022 hasta junio de 2025, evaluando pronósticos entre enero de 2023 y diciembre de 2025) cubren tanto periodos endémicos como el brote epidémico de 2024 y su descenso posterior en 2025. Al detener el último origen en junio de 2025 ($t = 126$), todos los horizontes ($h = 1, 2, \dots, 6$) se evalúan exactamente sobre los mismos $K = 31$ orígenes, evitando que los horizontes largos pierdan observaciones al final de la serie.
 
 ```{r}
-om <- validacion_origen_movil(serie, orden = c(1,1,0), estacional = c(2,0,0))
+om <- validacion_origen_movil(serie, h_max = h_max, n_orig = K,
+                              orden = sel$orden, estacional = sel$estacional,
+                              lambda = lambda_ent)
+stopifnot(om$n_inicio == n_inicio)   
 ```
 
 ```{r}
-om$tabla_mase
-om$tabla_rmse
+om$metricas
+```
+
+A partir de las dos tablas y grafico anteriores se puede observar que el SARIMA no parece ser la mejor opción en horizontes mayores o iguales a 2. En primer lugar, el error de las medias estacionales no crece a medida que aumenta el horizonte, cosa que sí pasa con los demás modelos, el MASE del ingenuo pasa de 0.498 a 2.269, el del SES de 0.409 a 2.636 y el del SARIMA de 0.389 a 3.056, pero el SARIMA es el que más se degrada, con un error ocho veces mayor a h = 6 que a h = 1.
+
+Cuando $h=1$ el SARIMA es el mejor modelo (MASE de 0.389 y RMSE de 1998.02), luego (no muy alejado) está el suavizamiento exponencial (MASE de 0.41 y RMSE de 2107). Cuando $h=2$, el suavizamiento exponencial es el mejor en MASE (0.777) y en RMSE (4016). Con $h=3$, el modelo con menor MASE es el suvizamiento exponencial (1.216), pero el que tiene menor RMSE es el ingenuo (5698). A partir de $h=4$, tanto para el MASE como para el RMSE el modelo con valores más pequeños es el referente ingenuo.
+
+```{r}
 om$grafico_curva
 ```
-
-A partir de las dos tablas y grafico anteriores se puede observar que el SARIMA no parece ser la mejor opción en horizontes mayores o iguales a 2. En primer lugar, el error de las medias estacionales no crece a medida que aumenta el horizonte, cosa que sí pasa con los demás modelos, el MASE de Naive pasa de 0.50 a 2.27, el de ETS de 0.41 a 2.64 y el del SARIMA de 0.40 a 3.31, pero el SARIMA es el que más se degrada, con un error ocho veces mayor a h = 6 que a h = 1.
-
-Cuando $h=1$ el SARIMA es el mejor modelo (MASE de 0.403 y RMSE de 2055), luego (no muy alejado) está el suavizamiento exponencial (MASE de 0.41 y RMSE de 2107). Cuando $h=2$, el suavizamiento exponencial es el mejor en MASE (0.777) y en RMSE (4016). Con $h=3$, el modelo con menor MASE es el suvizamiento exponencial (1.216), pero el que tiene menor RMSE es el ingenuo (5698). A partir de $h=4$, tanto para el MASE como para el RMSE el modelo con valores más pequeños es el referente ingenuo.
 
 El gráfico de medias estacionales es plano porque la serie casi no tiene estacionalidad anual estable, su RMSE es casi constante (alrededor de 11 400). Ya se vió anteriormente que dominan ciclos epidémicos de varios años, no un patrón anual repetido. Funciona como un piso de referencia, no como un competidor serio.
 
 Un MASE mayor a 1 significa que el error supera la variación interanual media del entrenamiento. Eso ocurre desde $h = 3$ en casi todos los modelos. Parte del nivel alto viene de que el entrenamiento nunca vio un brote como el de 2024, así que la escala es pequeña frente al error de prueba.
 
-Con $h = 6$ el SARIMA pierde incluso contra las medias estacionales,su MASE es 3.31 contra 2.72, y su RMSE 16589 contra 11386. Que un modelo dinámico quede por debajo de un referente plano es una señal de alerta. Una posible explicación es el brote de 2024. Un modelo con una diferencia y componente autorregresivo extrapola el impulso de la subida y sobrepasa el pico.
+Con $h = 6$ el SARIMA pierde incluso contra las medias estacionales,su MASE es 3.056 contra 2.719, y su RMSE 15807.53 contra 11386.43. Que un modelo dinámico quede por debajo de un referente plano es una señal de alerta. Una posible explicación es el brote de 2024. Un modelo con una diferencia y componente autorregresivo extrapola el impulso de la subida y sobrepasa el pico.
+
+Como el MASE supera a 1 en todos los métodos desde $h=3$, a modo de sugerencia al usuario, no es recomendable hacer predicciones a partir de 3 o más meses. Lo más óptimo es pronosticar a 1 o 2 meses.
 
 ### Cobertura
 
@@ -667,7 +637,7 @@ om$tablas_cobertura$nivel_80
 om$tablas_cobertura$nivel_95
 ```
 
-Los intervalos del SARIMA y de SES cubren entre el 81 y el 94 % al nivel nominal del 80 % y entre el 97 y el 100 % al del 95 %, es decir, son calibrados o conservadores en los seis horizontes; con 31 orígenes, el margen de muestreo es de ±0.14 y ±0.08, por lo que las diferencias menores a un origen (0.03) no son evidencia. Los intervalos del ingenuo subcubren de forma progresiva (de 0.48 a 0.16 al 80 %), y los de las medias estacionales no superan 0.55, de modo que su incertidumbre declarada no es utilizable.
+Los intervalos del SARIMA y de SES cubren entre el 81 y el 97 % al nivel nominal del 80 % y entre el 97 y el 100 % al del 95 %, es decir, son calibrados o conservadores en los seis horizontes; con 31 orígenes, el margen de muestreo es de ±0.14 y ±0.08, por lo que las diferencias menores a un origen (0.03) no son evidencia. Los intervalos del ingenuo subcubren de forma progresiva (de 0.48 a 0.16 al 80 %), y los de las medias estacionales no superan 0.55, de modo que su incertidumbre declarada no es utilizable.
 
 ### Diebold-Mariano
 
@@ -681,7 +651,7 @@ dm1 <- dm_origen_movil(om, alternative = "greater")
 kable(dm1)
 ```
 
-La prueba de Diebold- Mariano, corregida por horizonte y con pérdida cuadrática, indica que el SARIMA supera a las medias estacionales a uno y dos meses (valor p = 0.0003 y 0.024), pero no se distingue ni del suavizamiento exponencial ni del ingenuo en ningún horizonte. En la alternativa contraria,el suavizamiento exponencial resulta mejor que el SARIMA a cuatro meses (valor-p = 0.044), con evidencia marginal a cinco y seis (valor-p = 0.066 y 0.089), esta diferencia no se sostiene al corregir por las 18 comparaciones realizadas. Con 31 orígenes traslapados la potencia es baja, de modo que no rechazar no es evidencia de igualdad
+Con pérdida absoluta, la prueba de Diebold-Mariano (corregida por horizonte) muestra que el SARIMA supera a las medias estacionales a uno y dos meses (valor-p \< 0.001 y valor-p = 0.002), diferencias que se mantienen tras corregir por las 18 comparaciones. A tres meses la ventaja (valor-p = 0.039) no resiste esa corrección. Frente al suavizamiento exponencial y al ingenuo, en cambio, el SARIMA no se distingue del ruido muestral en ningún horizonte entre uno y seis meses. Desde tres meses los estadísticos cambian de signo y apuntan a una mayor pérdida del SARIMA, en línea con el crecimiento de su MASE, pero la evidencia no alcanza significancia. Con 31 orígenes y errores solapados la potencia es baja, de modo que no rechazar tampoco es evidencia de igualdad.
 
 ### Sensibilidad
 
@@ -721,24 +691,27 @@ kable(dm24_menor)
 kable(dm24_mayor)
 ```
 
-Quitar 2024 reduce los errores casi a la mitad, pero no cambia la conclusión de fondo. El SARIMA sigue sin superar a SES ni al ingenuo, y sigue siendo el más impreciso con el horizonte. La parte que sí cambia es la evidencia débil a favor de ETS a h = 4.
+Excluir los doce meses objetivo de 2024 reduce el nivel de los errores, pero no cambia la conclusión de fondo: el SARIMA no supera al suavizamiento exponencial ni al ingenuo en ningún horizonte, y su error crece más rápido con h. Sin 2024 el SARIMA es el mejor a un mes (RMSE 1473 frente a 1635 del ingenuo y 1734 de ETS; MASE 0.29 frente a 0.34 y 0.35), conserva la ventaja en MASE a dos y tres meses, aunque el ingenuo gana en RMSE en esos horizontes, y queda empatado con ETS a cuatro meses. A cinco y seis meses queda por detrás, y a seis meses es el peor de los cuatro métodos (MASE 1.50 frente a 1.19 de ETS, 1.23 de las medias estacionales y 1.27 del ingenuo). El MASE del SARIMA se multiplica por 5.1 entre uno y seis meses, frente a 3.5 y 3.6 en ETS y el ingenuo. Como los 19 objetivos restantes incluyen la subida de 2023 y el descenso de 2025, que forman parte de la misma onda epidémica, el deterioro no puede atribuirse solo al brote de 2024; una hipótesis, no un resultado, es que una diferencia más un componente autorregresivo extrapolan el impulso en los giros.
 
-Anteriormente se dijo que el mal desempeño a horizontes largos probablemente venía de 2024. Con estos datos eso queda desmentido en buena parte, pues a h = 6 el SARIMA baja de RMSE 16589 a 8511, pero sigue siendo el peor modelo dinámico: Naive tiene 5025 y ETS 6146. A h = 6 su MASE (1.65) sigue siendo peor que el de las medias estacionales (1.23) y desde h = 4 queda por detrás de ETS y de Naive en MASE, y desde h = 3 en RMSE.
+La cobertura sigue el mismo patrón. Los intervalos del SARIMA y de ETS son calibrados o conservadores (0.84 a 0.95 al 80 % y 0.95 a 1.00 al 95 %), mientras que los del ingenuo y las medias estacionales subcubren también sin 2024 (hasta 0.26 y 0.53 al 80 %), de modo que su problema es de construcción de la incertidumbre y no del brote. Con n = 19 el margen de muestreo es de ±0.18 al 80 % y ±0.10 al 95 %, y un solo origen pesa 0.053, por lo que una cobertura de 0.947 no se distingue de 0.80.
 
-Los 19 objetivos restantes incluyen la subida de 2023 y el descenso de 2025, que son parte de la misma onda epidémica. Esto es compatible con que el problema sea estructural: una diferencia más un autorregresivo extrapola el impulso en los giros. Es una hipótesis, no un resultado.
+En la prueba de Diebold-Mariano, con pérdida absoluta escalada, el SARIMA supera a las medias estacionales a uno y dos meses (p \< 0.001 y p = 0.018), pero solo la primera diferencia resiste la corrección por 18 comparaciones. Frente a ETS y al ingenuo ninguna diferencia es distinguible del ruido muestral, y desaparece la evidencia marginal de que ETS sea mejor a cuatro, cinco y seis meses (p = 0.478, 0.247 y 0.190). Con n = 19, con huecos en la secuencia de orígenes por los meses excluidos, y con 18 contrastes, la potencia es baja y el estadístico es aproximado, de modo que no rechazar no equivale a igualdad.
 
-La cobertura confirma el mismo patrón, el SARIMA y ETS: entre 0.84 y 0.95 al 80 % y entre 0.95 y 1.00 al 95 %. Son calibrados o conservadores. El naive y medias estacionales siguen subcubriendo sin 2024 (el ingenuo baja a 0.26 al 80 % a h = 6; las medias estacionales se queda en 0.53 a 0.58). Es decir, su problema no es el brote sino que su incertidumbre está mal construida. Con n = 19, el margen de muestreo sube a unos ±0.18 al 80 % y ±0.10 al 95 %, y un origen pesa 0.053. Por eso 0.947 no se distingue de 0.80 de forma clara. De forma similar se concluye con Diebold-Mariano.
+### Tabla comparativa (con 2024 / sin 2024)
 
 | Aspecto | Con 2024 | Sin 2024 |
-|------------------------|------------------------|------------------------|
-| Nivel del error (RMSE h = 6, SARIMA) | 16589 | 8511 |
-| Mejor RMSE a h = 1 | SARIMA (2055) | Naive (1635); SARIMA 1 713, ETS 1 734 |
-| Mejor MASE a h = 1 a 3 | SARIMA | SARIMA, muy cerca de ETS |
-| ETS mejor que SARIMA a h = 4 | p = 0.044 | p = 0.179 |
-| SARIMA mejor que MediasEst a h = 2 | p = 0.024 | p = 0.096 |
-| Naive mejor que SARIMA a h = 6 | p = 0.139 | p = 0.0885 (marginal) |
+|----|----|----|
+| RMSE del SARIMA, h = 6 | (de `om$metricas`) | 7831 |
+| MASE del SARIMA, h = 6 | (de `om$metricas`) | 1.50 |
+| Mejor RMSE a h = 1 | (de `om$metricas`) | SARIMA (1473) |
+| SARIMA mejor que medias estacionales, h = 1 | p = 4×10⁻⁷ | p = 3×10⁻⁵ |
+| SARIMA mejor que medias estacionales, h = 2 | p = 0.0018 | p = 0.018 |
+| SARIMA mejor que medias estacionales, h = 3 | p = 0.039 | p = 0.115 |
+| SARIMA mejor que ETS, h = 1 | p = 0.384 | p = 0.086 |
+| ETS mejor que SARIMA, h = 4 / 5 / 6 | p = 0.079 / 0.108 / 0.133 | p = 0.478 / 0.247 / 0.190 |
+| Ingenuo mejor que SARIMA, h = 6 | p = 0.259 | p = 0.348 |
 
-Por tanto, al excluir 2024, no hay evidencia de que el SARIMA mejore a SES ni al naive a ningún horizonte, y su error crece más rápido con $h$. Lo que cambia es el tamaño de los errores y la significancia marginal contra SES. Con $n = 19$, con huecos en la secuencia de orígenes (por los meses de 2024 quitados) y con 18 pruebas, la potencia es baja y el estadístico de Diebold–Mariano es aproximado.
+En comparación al caso donde se incluye el año 2024 no hay cambios en lo esencia, lo que no es robusto es la ventaja sobre las medias estacionales a dos y tres meses, que pierde significancia tras corregir, y la evidencia marginal de SES, que desaparece.
 
 ```{r}
 om_desl <- validacion_origen_movil(serie, ventana = "deslizante")
@@ -755,7 +728,7 @@ En cuanto a Diebold–Mariano con ventana deslizante, SARIMA es mejor que las me
 **Resumen de sensibilidad del resultado clave**
 
 | Resultado | Base | Sin 2024 | Deslizante | ¿Robusto? |
-|---------------|---------------|---------------|---------------|---------------|
+|----|----|----|----|----|
 | SARIMA mejor que MediasEst, h = 1 | 0.0003 | 0.0016 | 0.0003 | Sí |
 | SARIMA mejor que Medias estacionales, h = 2 | 0.024 | 0.096 | 0.025 | Depende de 2024 |
 | SARIMA mejor que SES o ingenuo, cualquier h | ≥ 0.237 | ≥ 0.417 | ≥ 0.218 | Nunca se sostiene |

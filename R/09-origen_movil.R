@@ -14,8 +14,9 @@
 validacion_origen_movil <- function(serie,
                                     h_max     = 6,
                                     n_orig    = 31,
-                                    orden     = c(1, 1, 0),   # (p, d, q)
-                                    estacional = c(2, 0, 0),  # (P, D, Q)
+                                    orden,   
+                                    estacional,
+                                    lambda = 0,
                                     ventana   = c("creciente", "deslizante"),
                                     niveles   = c(80, 95)) {
   ventana <- match.arg(ventana)
@@ -32,7 +33,13 @@ validacion_origen_movil <- function(serie,
   serie_tsb <- tsibble::as_tsibble(serie)
   idx       <- tsibble::index_var(serie_tsb)
   n_total   <- nrow(serie_tsb)
-  n_inicio  <- n_total - n_orig - h_max + 1   # tamaño del primer entrenamiento
+  n_inicio  <- n_inicio_origen_movil(n_total, n_orig, h_max)
+  
+  transf <- if (lambda == 0) quote(log(value)) else bquote(box_cox(value, .(lambda)))
+  f_sarima <- eval(bquote(
+    .(transf) ~ 0 + pdq(.(orden[1]), .(orden[2]), .(orden[3])) +
+      PDQ(.(estacional[1]), .(estacional[2]), .(estacional[3]))
+  ))
   
   if (n_inicio < 2 * s) {
     stop("Ventana inicial insuficiente; reduzca n_orig o h_max.")
@@ -171,23 +178,11 @@ validacion_origen_movil <- function(serie,
     ggplot2::theme_minimal(base_size = 11) +
     ggplot2::theme(panel.grid.minor = ggplot2::element_blank())
   
-  # --- 9. Diagnóstico de λ con SOLO el entrenamiento inicial (opcional) ------
-  lambda_inicial <- NULL
-  if (exists("bc_trans", mode = "function")) {
-    lambda_inicial <- tryCatch({
-      z0 <- stats::ts(y_num[seq_len(n_inicio)], start = stats::start(serie),
-                      frequency = s)
-      b <- bc_trans(z0)
-      list(lambda = b$lambda, ic = b$ic)
-    }, error = function(e) NULL)
-  }
-  
   list(
     n_inicio = n_inicio, n_orig = n_orig, h_max = h_max, ventana = ventana,
-    especificacion = sprintf("SARIMA(%s)(%s)[%d] sobre log(y), sin constante",
+    especificacion = sprintf("SARIMA(%s)(%s)[%d] con λ = %g, sin constante",
                              paste(orden, collapse = ","),
-                             paste(estacional, collapse = ","), s),
-    lambda_inicial = lambda_inicial,
+                             paste(estacional, collapse = ","), s, lambda),
     escaladores    = esc,
     errores        = errores,     # un renglón por origen, modelo y horizonte
     metricas       = metricas,
@@ -206,30 +201,33 @@ validacion_origen_movil <- function(serie,
 #   Con K = 31 orígenes la potencia es baja: no rechazar NO prueba igualdad.
 # =============================================================================
 dm_origen_movil <- function(om,
-                            modelo = "SARIMA",
-                            referentes = c("ETS", "MediasEst", "Naive"),
+                            modelo      = "SARIMA",
+                            referentes  = c("ETS", "MediasEst", "Naive"),
                             alternative = "less",
-                            power = 2) {
+                            power       = 1,        # 1 = pérdida absoluta (la del MASE)
+                            escalar     = TRUE) {   # TRUE = e / escala, como en el MASE
   errs <- om$errores
-  filas <- lapply(seq_len(om$h_max), function(h) {
+  if (escalar) errs$e_dm <- errs$e / errs$escala else errs$e_dm <- errs$e
+  
+  dplyr::bind_rows(lapply(seq_len(om$h_max), function(h) {
     e1 <- errs |>
       dplyr::filter(modelo == !!modelo, horizonte == h) |>
-      dplyr::arrange(.id) |> dplyr::pull(e)
-    lapply(referentes, function(ref) {
+      dplyr::arrange(.id) |> dplyr::pull(e_dm)
+    
+    dplyr::bind_rows(lapply(referentes, function(ref) {
       e2 <- errs |>
         dplyr::filter(modelo == ref, horizonte == h) |>
-        dplyr::arrange(.id) |> dplyr::pull(e)
+        dplyr::arrange(.id) |> dplyr::pull(e_dm)
       res <- tryCatch(
         forecast::dm.test(e1, e2, alternative = alternative, h = h, power = power),
         error = function(err) NULL
       )
       tibble::tibble(
-        horizonte  = h,
-        referente  = ref,
+        horizonte   = h,
+        referente   = ref,
         estadistico = if (is.null(res)) NA_real_ else unname(res$statistic),
         p_valor     = if (is.null(res)) NA_real_ else res$p.value
       )
-    }) |> dplyr::bind_rows()
-  }) |> dplyr::bind_rows()
-  filas
+    }))
+  }))
 }
