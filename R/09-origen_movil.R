@@ -62,7 +62,7 @@ validacion_origen_movil <- function(serie,
   ajustes <- fabletools::model(
     cortes,
     SARIMA     = fable::ARIMA(f_sarima),
-    ETS        = fable::ETS(log(value)),
+    SES        = fable::ETS(log(value)),
     MediasEst  = fable::TSLM(value ~ season()),
     Naive      = fable::NAIVE(value)
   )
@@ -202,7 +202,7 @@ validacion_origen_movil <- function(serie,
 # =============================================================================
 dm_origen_movil <- function(om,
                             modelo      = "SARIMA",
-                            referentes  = c("ETS", "MediasEst", "Naive"),
+                            referentes  = c("SES", "MediasEst", "Naive"),
                             alternative = "less",
                             power       = 1,        # 1 = pérdida absoluta (la del MASE)
                             escalar     = TRUE) {   # TRUE = e / escala, como en el MASE
