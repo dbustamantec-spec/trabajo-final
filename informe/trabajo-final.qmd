@@ -773,4 +773,8 @@ La conclusión es robusta en las dos dimensiones exploradas. Con ventana desliza
 
 - **Trabajo futuro:** El siguiente paso es evaluar con el mismo protocolo (origen móvil, MASE y Diebold-Mariano) un SARIMAX con un predictor climático rezagado, estratificando el error entre periodos de brote y endémicos, porque aquí el deterioro del SARIMA persiste sin 2024 y la literatura revisada mira los errores en los brotes sin estratificarlos, haría falta una serie mensual climática alineada con la de casos y una muestra más larga que incluya más de un brote en el entrenamiento.
 
+```{r, include = FALSE}
+write.csv(om$metricas, here("datos", "procesados", "metricas_origen_movil.csv"), row.names = FALSE)
+```
+
 ## Referencias bibliográficas
